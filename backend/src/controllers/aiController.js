@@ -1,4 +1,8 @@
+import mongoose from 'mongoose';
 import { env } from '../config/env.js';
+import { Expense } from '../models/Expense.js';
+import { MonthlyBudget } from '../models/MonthlyBudget.js';
+import { isValidMonthKey } from '../utils/validation.js';
 import {
   isAIAvailable,
   generateContent,
@@ -172,6 +176,173 @@ export async function parseExpense(req, res, next) {
     res.status(200).json({
       status: 'ok',
       ...result,
+    });
+  } catch (err) {
+    if (err.status && err.code) {
+      return res.status(err.status).json({
+        error: err.name || 'AI Error',
+        code: err.code,
+        message: err.message,
+      });
+    }
+    next(err);
+  }
+}
+
+/**
+ * POST /api/ai/insights
+ * AI Spending Analyst & Personalized Budget Recommendations powered by Google Gemini.
+ * Aggregates ONLY structured monthly metrics for the authenticated user (never raw SMS or cross-user data).
+ */
+export async function getSpendingInsights(req, res, next) {
+  try {
+    if (!isAIAvailable()) {
+      return res.status(503).json({
+        error: 'Service Unavailable',
+        code: 'AI_NOT_CONFIGURED',
+        message:
+          'Google Gemini is not configured. Please set GEMINI_API_KEY on the server to enable AI spending insights.',
+      });
+    }
+
+    const now = new Date();
+    const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const month = typeof req.body?.month === 'string' && req.body.month.trim()
+      ? req.body.month.trim()
+      : defaultMonth;
+
+    if (!isValidMonthKey(month)) {
+      return res.status(400).json({
+        error: 'Validation Error',
+        message: 'Invalid month format. Expected YYYY-MM.',
+      });
+    }
+
+    const userId = req.user.id;
+    const userObjectId = new mongoose.Types.ObjectId(userId);
+    const startDate = `${month}-01`;
+    const endDate = `${month}-31`;
+
+    // Aggregate strictly outgoing expenses for this authenticated user only
+    const [aggResult, budgetDoc] = await Promise.all([
+      Expense.aggregate([
+        {
+          $match: {
+            userId: userObjectId,
+            date: { $gte: startDate, $lte: endDate },
+            transactionType: { $nin: ['refund', 'income'] },
+          },
+        },
+        {
+          $facet: {
+            totals: [
+              {
+                $group: {
+                  _id: null,
+                  totalSpentPaise: { $sum: '$amountPaise' },
+                  count: { $sum: 1 },
+                  smsCount: { $sum: { $cond: [{ $eq: ['$source', 'sms'] }, 1, 0] } },
+                },
+              },
+            ],
+            categories: [
+              {
+                $group: {
+                  _id: '$category',
+                  totalPaise: { $sum: '$amountPaise' },
+                  count: { $sum: 1 },
+                },
+              },
+              { $sort: { totalPaise: -1 } },
+            ],
+          },
+        },
+      ]),
+      MonthlyBudget.findOne({ userId, month }).lean(),
+    ]);
+
+    const totals = aggResult[0]?.totals[0] || { totalSpentPaise: 0, count: 0, smsCount: 0 };
+    const categories = aggResult[0]?.categories || [];
+
+    if (totals.count === 0) {
+      return res.status(200).json({
+        status: 'ok',
+        month,
+        hasData: false,
+        summary: `No outgoing expenses were recorded for ${month} yet. Add a few manual or SMS-tracked transactions to unlock personalized AI spending insights.`,
+        insights: [],
+        budgetRecommendations: [],
+      });
+    }
+
+    const totalSpentINR = Number((totals.totalSpentPaise / 100).toFixed(2));
+    const budgetINR = budgetDoc ? Number((budgetDoc.amountPaise / 100).toFixed(2)) : null;
+    const categorySummary = categories.map((c) => ({
+      category: c._id || 'Other',
+      spentINR: Number((c.totalPaise / 100).toFixed(2)),
+      transactions: c.count,
+      sharePercent: Number(((c.totalPaise / totals.totalSpentPaise) * 100).toFixed(1)),
+    }));
+
+    const structuredContext = JSON.stringify({
+      month,
+      currency: 'INR',
+      totalSpentINR,
+      monthlyBudgetINR: budgetINR,
+      transactionCount: totals.count,
+      autoTrackedSmsCount: totals.smsCount,
+      categories: categorySummary,
+    });
+
+    const prompt = `Analyze this user's monthly personal finance summary (INR) and return ONLY valid JSON with no markdown fences:
+${structuredContext}
+
+Required JSON shape:
+{
+  "summary": "2 concise sentences evaluating overall spending health in INR.",
+  "insights": ["3 to 4 specific, data-backed observations citing exact categories and INR amounts."],
+  "budgetRecommendations": [
+    {
+      "category": "Category name",
+      "suggestedLimitINR": 2500,
+      "rationale": "One actionable sentence explaining how to stay within this target."
+    }
+  ]
+}`;
+
+    const aiResult = await generateContent({
+      prompt,
+      systemInstruction:
+        'You are SpendWise AI, a concise, practical Indian personal finance analyst. Always respond with strict valid JSON only. Never invent numbers not present in the provided metrics.',
+      timeoutMs: 12000,
+    });
+
+    const cleanedText = aiResult.text
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '');
+
+    let parsed;
+    try {
+      parsed = JSON.parse(cleanedText);
+    } catch {
+      parsed = {
+        summary: cleanedText.slice(0, 400),
+        insights: [],
+        budgetRecommendations: [],
+      };
+    }
+
+    res.status(200).json({
+      status: 'ok',
+      month,
+      hasData: true,
+      model: env.GEMINI_MODEL,
+      summary: typeof parsed.summary === 'string' ? parsed.summary : '',
+      insights: Array.isArray(parsed.insights) ? parsed.insights.slice(0, 5) : [],
+      budgetRecommendations: Array.isArray(parsed.budgetRecommendations)
+        ? parsed.budgetRecommendations.slice(0, 5)
+        : [],
     });
   } catch (err) {
     if (err.status && err.code) {

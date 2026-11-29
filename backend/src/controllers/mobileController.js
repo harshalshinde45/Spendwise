@@ -1,5 +1,6 @@
 import { Expense } from '../models/Expense.js';
 import { MobileDevice } from '../models/MobileDevice.js';
+import { User } from '../models/User.js';
 import {
   ALLOWED_CATEGORIES,
   MAX_AMOUNT_PAISE,
@@ -140,9 +141,18 @@ export async function importTransactions(req, res, next) {
         currency: txn.currency ? String(txn.currency).trim().toUpperCase().slice(0, 5) : 'INR',
       });
 
-      const saved = await newExpense.save();
-      importedIds.push(saved.id);
-      importedCount++;
+      try {
+        const saved = await newExpense.save();
+        importedIds.push(saved.id);
+        importedCount++;
+      } catch (saveErr) {
+        // Atomic duplicate protection: catch MongoDB E11000 unique index collision on concurrent retries
+        if (saveErr && saveErr.code === 11000) {
+          duplicatesSkipped++;
+          continue;
+        }
+        throw saveErr;
+      }
     }
 
     // Update / Register MobileDevice tracking record without overwriting deviceName if omitted
@@ -263,11 +273,15 @@ export async function updateSettings(req, res, next) {
 export async function disconnectDevice(req, res, next) {
   try {
     const userId = req.user.id;
-    await MobileDevice.deleteMany({ userId });
+    await Promise.all([
+      MobileDevice.deleteMany({ userId }),
+      // Cryptographically revoke all previously issued Android companion JWTs
+      User.updateOne({ _id: userId }, { $inc: { mobileTokenVersion: 1 } }),
+    ]);
 
     res.status(200).json({
       status: 'ok',
-      message: 'Companion device disconnected successfully. Existing transactions preserved.',
+      message: 'Companion device disconnected and mobile tokens revoked. Existing transactions preserved.',
     });
   } catch (error) {
     next(error);

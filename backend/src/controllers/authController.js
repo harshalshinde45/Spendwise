@@ -91,7 +91,7 @@ export async function register(req, res, next) {
  */
 export async function login(req, res, next) {
   try {
-    const { email, password } = req.body || {};
+    const { email, password, clientType } = req.body || {};
 
     if (!email || typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({
@@ -125,7 +125,9 @@ export async function login(req, res, next) {
       });
     }
 
-    const token = generateToken(user);
+    const token = generateToken(user, {
+      clientType: clientType === 'android' ? 'android' : 'web',
+    });
 
     res.status(200).json({
       message: 'Logged in successfully.',

@@ -131,14 +131,20 @@ const expenseSchema = new mongoose.Schema(
 expenseSchema.index({ userId: 1, date: -1, createdAt: -1 });
 expenseSchema.index({ userId: 1, category: 1, date: -1 });
 
-// Deduplication compound indexes for SMS tracking companion
+// Atomic unique partial compound indexes for race-free SMS deduplication
 expenseSchema.index(
   { userId: 1, transactionReference: 1 },
-  { sparse: true }
+  {
+    unique: true,
+    partialFilterExpression: { transactionReference: { $type: 'string' } },
+  }
 );
 expenseSchema.index(
   { userId: 1, fingerprint: 1 },
-  { sparse: true }
+  {
+    unique: true,
+    partialFilterExpression: { fingerprint: { $type: 'string' } },
+  }
 );
 
 export const Expense = mongoose.models.Expense || mongoose.model('Expense', expenseSchema);

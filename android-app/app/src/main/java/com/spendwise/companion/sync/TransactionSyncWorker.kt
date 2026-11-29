@@ -45,8 +45,12 @@ class TransactionSyncWorker(
                 prefs.lastSyncTimestamp = System.currentTimeMillis()
                 prefs.totalImportedCount += result.imported
                 Result.success()
+            } else if (response.code() == 401) {
+                // Token expired or revoked by website disconnect -> wipe local credentials immediately
+                prefs.clearSession()
+                Result.failure()
             } else if (response.code() in 400..499) {
-                // Client error (e.g. 401 token expired)
+                // Other client validation error -> do not retry
                 Result.failure()
             } else {
                 // Server error (5xx) -> Safe retry

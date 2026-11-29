@@ -41,6 +41,15 @@ export function SmsTrackingPage({ embedded = false }) {
 
   useEffect(() => {
     loadStatus(true);
+
+    // Lightweight visibility-aware auto-refresh every 30s so incoming Android syncs appear live
+    const intervalId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadStatus(false);
+      }
+    }, 30000);
+
+    return () => clearInterval(intervalId);
   }, []);
 
   const handleRefresh = () => {

@@ -1,30 +1,75 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ExpenseProvider } from './context/ExpenseContext';
 import { AppLayout } from './components/AppLayout';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { TransactionsPage } from './pages/TransactionsPage';
-import { BudgetsPage } from './pages/BudgetsPage';
-import { AnalyticsPage } from './pages/AnalyticsPage';
-import { SavingsGoalsPage } from './pages/SavingsGoalsPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { SmsTrackingPage } from './pages/SmsTrackingPage';
+
+// Lazy-load secondary and chart-heavy pages for faster initial bundle load
+const BudgetsPage = lazy(() => import('./pages/BudgetsPage').then((m) => ({ default: m.BudgetsPage })));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
+const SavingsGoalsPage = lazy(() => import('./pages/SavingsGoalsPage').then((m) => ({ default: m.SavingsGoalsPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const SmsTrackingPage = lazy(() => import('./pages/SmsTrackingPage').then((m) => ({ default: m.SmsTrackingPage })));
+
+const TAB_TO_ROUTE = {
+  dashboard: '/',
+  transactions: '/transactions',
+  budgets: '/budgets',
+  'time-machine': '/budgets',
+  analytics: '/analytics',
+  goals: '/goals',
+  'sms-tracking': '/settings/sms-tracking',
+  settings: '/settings',
+};
+
+function getActiveTabFromPath(pathname) {
+  if (pathname.startsWith('/transactions')) return 'transactions';
+  if (pathname.startsWith('/budgets')) return 'budgets';
+  if (pathname.startsWith('/analytics')) return 'analytics';
+  if (pathname.startsWith('/goals')) return 'goals';
+  if (pathname.startsWith('/settings/sms-tracking')) return 'sms-tracking';
+  if (pathname.startsWith('/settings')) return 'settings';
+  return 'dashboard';
+}
+
+function RouteFallback() {
+  return (
+    <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+      Loading workspace view...
+    </div>
+  );
+}
 
 export function SpendWiseApp() {
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeTab = getActiveTabFromPath(location.pathname);
+
+  const handleTabChange = (tabId) => {
+    const targetRoute = TAB_TO_ROUTE[tabId] || '/';
+    navigate(targetRoute);
+  };
 
   return (
-    <AppLayout activeTab={activeTab} onTabChange={setActiveTab}>
-      {activeTab === 'dashboard' && (
-        <DashboardPage onNavigateToTransactions={() => setActiveTab('transactions')} />
-      )}
-      {activeTab === 'transactions' && <TransactionsPage />}
-      {(activeTab === 'budgets' || activeTab === 'time-machine') && <BudgetsPage />}
-      {activeTab === 'analytics' && <AnalyticsPage />}
-      {activeTab === 'goals' && <SavingsGoalsPage />}
-      {activeTab === 'sms-tracking' && <SmsTrackingPage />}
-      {activeTab === 'settings' && <SettingsPage />}
+    <AppLayout activeTab={activeTab} onTabChange={handleTabChange}>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route
+            path="/"
+            element={<DashboardPage onNavigateToTransactions={() => navigate('/transactions')} />}
+          />
+          <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/budgets" element={<BudgetsPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/goals" element={<SavingsGoalsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/sms-tracking" element={<SmsTrackingPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </AppLayout>
   );
 }
@@ -85,8 +130,10 @@ function AuthRouter() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AuthRouter />
-    </AuthProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <AuthRouter />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

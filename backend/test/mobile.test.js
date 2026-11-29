@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import { generateToken } from '../src/middleware/auth.js';
 import { Expense } from '../src/models/Expense.js';
 import { MobileDevice } from '../src/models/MobileDevice.js';
+import { User } from '../src/models/User.js';
 import { env } from '../src/config/env.js';
 
 describe('Android Mobile Companion Integration & Deduplication (Phase 4)', () => {
@@ -23,6 +24,8 @@ describe('Android Mobile Companion Integration & Deduplication (Phase 4)', () =>
     if (mongoose.connection.readyState === 0) {
       await mongoose.connect(env.MONGODB_URI);
     }
+    // Sync atomic unique partial indexes cleanly
+    await Expense.syncIndexes();
     // Clean up test records
     await Expense.deleteMany({ userId: mockUser.id });
     await MobileDevice.deleteMany({ userId: mockUser.id });
@@ -247,5 +250,99 @@ describe('Android Mobile Companion Integration & Deduplication (Phase 4)', () =>
     // Previously imported expenses in 2026-11: 18000 + 8000 = 26000 paise.
     // Refund (35000) and income (500000) MUST NOT inflate totalSpentPaise!
     assert.strictEqual(analyticsRes.body.totalSpentPaise, 26000);
+  });
+
+  it('prevents duplicate inserts under concurrent parallel retry requests (atomic deduplication)', async () => {
+    const concurrentRef = `UTR_RACE_${Date.now()}`;
+    const payload = {
+      deviceId: 'device_race_test',
+      deviceName: 'Pixel 8',
+      transactions: [
+        {
+          amountPaise: 12500,
+          type: 'expense',
+          category: 'Food',
+          merchant: 'Chai Point',
+          paymentMethod: 'UPI',
+          transactionReference: concurrentRef,
+          fingerprint: `fp_race_${Date.now()}`,
+          rawSender: 'VM-HDFCBK',
+          date: '2026-11-29',
+        },
+      ],
+    };
+
+    // Fire 5 identical import requests simultaneously
+    await Promise.all(
+      Array.from({ length: 5 }, () =>
+        request(app)
+          .post('/api/mobile/transactions/import')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(payload)
+      )
+    );
+
+    const savedCount = await Expense.countDocuments({
+      userId: mockUser.id,
+      transactionReference: concurrentRef,
+    });
+    assert.strictEqual(savedCount, 1, 'Concurrent duplicate imports must produce exactly 1 expense');
+  });
+
+  it('cryptographically revokes Android companion JWT on disconnect while keeping web JWT active', async () => {
+    const email = `revoke.test.${Date.now()}@spendwise.test`;
+    const passwordHash = await User.hashPassword('SecurePass123!');
+    const realUser = await User.create({
+      name: 'Revoke Tester',
+      email,
+      passwordHash,
+    });
+
+    try {
+      const androidToken = generateToken(realUser, { clientType: 'android' });
+      const webToken = generateToken(realUser, { clientType: 'web' });
+
+      // Before disconnect: Android token succeeds
+      const beforeRes = await request(app)
+        .get('/api/mobile/sync/status')
+        .set('Authorization', `Bearer ${androidToken}`);
+      assert.strictEqual(beforeRes.statusCode, 200);
+
+      // Disconnect from website using webToken
+      const discRes = await request(app)
+        .delete('/api/mobile/disconnect')
+        .set('Authorization', `Bearer ${webToken}`);
+      assert.strictEqual(discRes.statusCode, 200);
+
+      // After disconnect: Android token is immediately revoked (401)
+      const afterAndroidRes = await request(app)
+        .get('/api/mobile/sync/status')
+        .set('Authorization', `Bearer ${androidToken}`);
+      assert.strictEqual(afterAndroidRes.statusCode, 401);
+      assert.strictEqual(afterAndroidRes.body.error, 'Token Revoked');
+
+      // Web token remains valid
+      const afterWebRes = await request(app)
+        .get('/api/mobile/sync/status')
+        .set('Authorization', `Bearer ${webToken}`);
+      assert.strictEqual(afterWebRes.statusCode, 200);
+    } finally {
+      await MobileDevice.deleteMany({ userId: realUser._id });
+      await User.deleteOne({ _id: realUser._id });
+    }
+  });
+
+  it('validates auth and month format on POST /api/ai/insights', async () => {
+    const unauthRes = await request(app).post('/api/ai/insights').send({ month: '2026-11' });
+    assert.strictEqual(unauthRes.statusCode, 401);
+
+    const invalidMonthRes = await request(app)
+      .post('/api/ai/insights')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ month: 'bad-month' });
+    assert.ok(
+      invalidMonthRes.statusCode === 400 || invalidMonthRes.statusCode === 503,
+      `Expected 400 or 503, got ${invalidMonthRes.statusCode}`
+    );
   });
 });

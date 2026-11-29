@@ -228,4 +228,29 @@ class SmsDetectionTest {
         val result = TransactionParser.parse(sender, body)
         assertNull("Loan advertisements must be ignored", result)
     }
+
+    // 18. Parses transaction date directly from SMS body (not just receipt timestamp)
+    @Test
+    fun testDateExtractedFromSmsBody() {
+        val sender = "AX-ICICIB"
+        val body = "Your ICICI Bank Debit Card ending 4321 has been charged for INR 999.00 at Swiggy on 15-Nov-26. Ref: IC998877."
+
+        val result = TransactionParser.parse(sender, body, smsReceivedTimestampMs = 0L)
+        assertNotNull(result)
+        assertEquals("2026-11-15", result!!.date)
+    }
+
+    // 19. Extracts UPI VPA recipient cleanly
+    @Test
+    fun testUpiVpaExtraction() {
+        val sender = "AD-SBIINB"
+        val body = "INR 500.00 debited from A/c **4321 on 20/11/2026 via UPI VPA rahul.sharma@okaxis. Ref No 432500991122."
+
+        val result = TransactionParser.parse(sender, body)
+        assertNotNull(result)
+        assertEquals("2026-11-20", result!!.date)
+        assertEquals("rahul.sharma@okaxis", result.merchant)
+        assertEquals("UPI", result.paymentMethod)
+        assertEquals("SBI", result.bank)
+    }
 }

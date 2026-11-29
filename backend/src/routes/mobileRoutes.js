@@ -6,12 +6,13 @@ import {
   updateSettings,
   disconnectDevice,
 } from '../controllers/mobileController.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireActiveMobileToken } from '../middleware/auth.js';
 
 const router = Router();
 
-// Protect all mobile integration endpoints with user authentication
+// Protect all mobile integration endpoints with user authentication + revocation check
 router.use(requireAuth);
+router.use(requireActiveMobileToken);
 
 router.post('/transactions/import', importTransactions);
 router.get('/sync/status', getSyncStatus);

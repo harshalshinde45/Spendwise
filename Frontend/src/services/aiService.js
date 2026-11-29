@@ -22,4 +22,15 @@ export const aiService = {
       body: { text, referenceDate },
     });
   },
+
+  /**
+   * Generate AI spending analysis and personalized budget recommendations for a month.
+   * @param {string} month - YYYY-MM
+   */
+  async getSpendingInsights(month) {
+    return apiRequest('/ai/insights', {
+      method: 'POST',
+      body: { month },
+    });
+  },
 };

@@ -12,14 +12,18 @@ object TransactionParser {
     private val REF_REGEX = Regex("(?i)(?:upi\\s*ref(?:erence)?(?:\\s*no)?|ref\\s*(?:no|num)?|utr|txn\\s*(?:id|no)?)[:\\s]*([A-Za-z0-9]{6,25})")
 
     private val MERCHANT_TO_PATTERNS = listOf(
-        Regex("(?i)\\bto\\s+([A-Za-z0-9\\s&.\\-_]{2,35}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\.|,|$|\\n)"),
+        Regex("(?i)\\b(?:paid|transferred|sent)?\\s*to\\s+([A-Za-z0-9\\s&.\\-_@]{2,35}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\.|,|$|\\n)"),
         Regex("(?i)\\bat\\s+([A-Za-z0-9\\s&.\\-_]{2,35}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\.|,|$|\\n)"),
-        Regex("(?i)\\binfo[\\s:*]+([A-Za-z0-9\\s&.\\-_]{2,35}?)(?:\\s+on|\\s+ref|\\.|,|$)")
+        Regex("(?i)\\binfo[\\s:*]+([A-Za-z0-9\\s&.\\-_]{2,35}?)(?:\\s+on|\\s+ref|\\.|,|$)"),
+        Regex("(?i)\\bvpa\\s+([A-Za-z0-9.\\-_]+@[A-Za-z0-9]+)")
     )
 
     private val DATE_PATTERNS = listOf(
-        Pair(Regex("(?i)\\b(\\d{2})[-/](\\d{2})[-/](\\d{2,4})\\b"), "dd-MM-yyyy"),
-        Pair(Regex("(?i)\\b(\\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\\d{2,4})\\b"), "dd-MMM-yyyy")
+        Pair(Regex("\\b(\\d{4})-(\\d{2})-(\\d{2})\\b"), "yyyy-MM-dd"),
+        Pair(Regex("(?i)\\b(\\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\\d{4})\\b"), "dd-MMM-yyyy"),
+        Pair(Regex("(?i)\\b(\\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\\d{2})\\b"), "dd-MMM-yy"),
+        Pair(Regex("\\b(\\d{2})[-/](\\d{2})[-/](\\d{4})\\b"), "dd-MM-yyyy"),
+        Pair(Regex("\\b(\\d{2})[-/](\\d{2})[-/](\\d{2})\\b"), "dd-MM-yy")
     )
 
     /**
@@ -83,8 +87,8 @@ object TransactionParser {
             merchant = extractFallbackMerchant(sender, paymentMethod, type)
         }
 
-        // 7. Extract Date and Timestamp
-        val dateString = formatDateString(smsReceivedTimestampMs)
+        // 7. Extract Date from SMS body (fallback to received timestamp if absent)
+        val dateString = extractDateFromBody(body) ?: formatDateString(smsReceivedTimestampMs)
         val isoTimestamp = formatIsoTimestamp(smsReceivedTimestampMs)
 
         // 8. Initial Category Suggestion & Bank/Provider Identification
@@ -192,6 +196,23 @@ object TransactionParser {
 
             else -> "Other"
         }
+    }
+
+    private fun extractDateFromBody(body: String): String? {
+        for ((regex, pattern) in DATE_PATTERNS) {
+            val match = regex.find(body) ?: continue
+            val rawDate = match.value.replace('/', '-')
+            try {
+                val parser = SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                }
+                val parsed = parser.parse(rawDate) ?: continue
+                return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(parsed)
+            } catch (_: Exception) {
+                continue
+            }
+        }
+        return null
     }
 
     private fun formatDateString(timeMs: Long): String {

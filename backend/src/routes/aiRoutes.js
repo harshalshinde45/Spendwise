@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getAIStatus, pingAI, parseExpense } from '../controllers/aiController.js';
+import { getAIStatus, pingAI, parseExpense, getSpendingInsights } from '../controllers/aiController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { aiRateLimiter } from '../middleware/aiLimiter.js';
 
@@ -19,5 +19,8 @@ router.post('/ping', pingAI);
 
 // Natural-language expense parser (Zero-write draft generator)
 router.post('/parse-expense', parseExpense);
+
+// AI Spending Analyst & Personalized Budget Recommendations
+router.post('/insights', getSpendingInsights);
 
 export default router;

@@ -7,10 +7,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import com.spendwise.companion.data.local.PreferencesManager
 import com.spendwise.companion.sync.TransactionSyncWorker
 
@@ -78,8 +81,18 @@ class SmsReceiver : BroadcastReceiver() {
 
         val syncWork = OneTimeWorkRequestBuilder<TransactionSyncWorker>()
             .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
             .build()
 
-        WorkManager.getInstance(context).enqueue(syncWork)
+        // Unique work prevents concurrent duplicate sync workers on rapid back-to-back SMS alerts
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            UNIQUE_SYNC_WORK_NAME,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            syncWork
+        )
+    }
+
+    companion object {
+        const val UNIQUE_SYNC_WORK_NAME = "spendwise_sms_sync"
     }
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import { useExpense } from '../context/ExpenseContext';
 import { PageHeader } from '../components/PageHeader';
 import { ExpenseDetective } from '../components/ExpenseDetective';
+import { AiInsightsCard } from '../components/AiInsightsCard';
 import { CategoryChart } from '../components/CategoryChart';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { formatINR } from '../utils/currency';
@@ -77,6 +78,12 @@ export function AnalyticsPage() {
 
       {/* Signature Feature 3: Expense Detective Pattern Discovery */}
       <ExpenseDetective />
+
+      {/* AI Spending Analyst & Budget Recommendations */}
+      <AiInsightsCard
+        selectedMonth={selectedMonth}
+        hasExpenses={monthlyExpenses.length > 0}
+      />
 
       {/* Main Chart Visualization Card */}
       <section className="card analytics-chart-card" aria-label="Visual Category Breakdown">

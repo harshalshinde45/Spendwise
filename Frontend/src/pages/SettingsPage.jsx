@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useExpense } from '../context/ExpenseContext';
 import { useAuth } from '../context/AuthContext';
+import { mobileSyncService } from '../services/mobileSyncService';
 import { PageHeader } from '../components/PageHeader';
-import { SmsTrackingPage } from './SmsTrackingPage';
 import { formatMonthReadable, getPreviousMonthKey, getNextMonthKey } from '../utils/dates';
 import { formatINR, paiseToInputValue } from '../utils/currency';
 import { validateBudget } from '../utils/validation';
@@ -21,11 +22,27 @@ import {
   UploadCloud,
   UserCheck,
   LogOut,
+  Smartphone,
 } from 'lucide-react';
 import './SettingsPage.css';
 
 export function SettingsPage() {
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [smsStatus, setSmsStatus] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    mobileSyncService
+      .getSyncStatus()
+      .then((data) => {
+        if (mounted) setSmsStatus(data);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const {
     theme,
     setTheme,
@@ -375,9 +392,51 @@ export function SettingsPage() {
           </div>
         </section>
 
-        {/* SMS Auto Tracking Companion Section */}
+        {/* SMS Auto Tracking Companion Summary Card (links to canonical /settings/sms-tracking view) */}
         <section className="card settings-section-card" aria-labelledby="sms-auto-tracking-heading">
-          <SmsTrackingPage embedded />
+          <div className="header-flex-between">
+            <div className="section-card-header">
+              <h2 id="sms-auto-tracking-heading" className="section-title">
+                SMS Auto Tracking
+              </h2>
+              <p className="section-description">
+                Optional Android companion courier for automatic bank and UPI transaction detection.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => navigate('/settings/sms-tracking')}
+            >
+              <Smartphone size={15} />
+              <span>Manage SMS Tracking</span>
+              <ChevronRight size={15} />
+            </button>
+          </div>
+          <div className="db-connection-status-row">
+            <div className="status-indicator-group">
+              <Smartphone
+                size={18}
+                color={smsStatus?.isDeviceConnected ? 'var(--status-success)' : 'var(--text-muted)'}
+              />
+              <div>
+                <span className="status-label">
+                  {smsStatus?.isDeviceConnected
+                    ? `Connected: ${smsStatus.device?.deviceName || 'Android Companion'}`
+                    : 'No Android Companion Paired'}
+                </span>
+                <span
+                  className={`status-badge-text ${
+                    smsStatus?.isDeviceConnected ? 'connected' : 'disconnected'
+                  }`}
+                >
+                  {smsStatus?.isDeviceConnected
+                    ? `${smsStatus.device?.totalImportedCount || 0} auto-tracked transactions`
+                    : 'Manual tracking active — companion is optional'}
+                </span>
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* D. About SpendWise */}
