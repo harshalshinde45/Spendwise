@@ -272,6 +272,11 @@
   color: var(--status-success);
 }
 
+.more-item-icon-wrap.sms-tracking {
+  background-color: var(--bg-accent-subtle);
+  color: var(--accent-primary);
+}
+
 .more-item-icon-wrap.settings {
   background-color: rgba(23, 24, 22, 0.08);
   color: var(--text-primary);

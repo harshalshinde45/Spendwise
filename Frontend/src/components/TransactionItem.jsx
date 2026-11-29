@@ -4,7 +4,7 @@ import { getCategoryByName } from '../data/categories';
 import { CategoryIcon } from './CategoryIcon';
 import { formatINR } from '../utils/currency';
 import { formatDateReadable } from '../utils/dates';
-import { Edit3, Trash2 } from 'lucide-react';
+import { Edit3, Trash2, Smartphone } from 'lucide-react';
 import './TransactionItem.css';
 
 export function TransactionItem({ expense }) {
@@ -40,6 +40,15 @@ export function TransactionItem({ expense }) {
           <div className="trans-title-line">
             <span className="trans-title">{displayName}</span>
             {expense.isDemo && <span className="demo-tag">Sample</span>}
+            {expense.source === 'sms' && (
+              <span
+                className="sms-source-tag"
+                title={expense.paymentMethod ? `Auto-detected via SMS (${expense.paymentMethod})` : 'Auto-detected via SMS'}
+              >
+                <Smartphone size={10} aria-hidden="true" />
+                <span>SMS</span>
+              </span>
+            )}
           </div>
           <div className="trans-meta-line">
             <span
@@ -48,6 +57,12 @@ export function TransactionItem({ expense }) {
             >
               {expense.category}
             </span>
+            {expense.paymentMethod && (
+              <>
+                <span className="meta-separator" aria-hidden="true">•</span>
+                <span className="trans-method-pill">{expense.paymentMethod}</span>
+              </>
+            )}
             <span className="meta-separator" aria-hidden="true">•</span>
             <time className="trans-date" dateTime={expense.date}>
               {formatDateReadable(expense.date)}

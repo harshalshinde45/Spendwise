@@ -41,6 +41,47 @@ const expenseSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    // Automatic SMS Tracking Metadata (Phase 4)
+    source: {
+      type: String,
+      enum: ['manual', 'sms'],
+      default: 'manual',
+      index: true,
+    },
+    merchant: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: null,
+    },
+    paymentMethod: {
+      type: String,
+      enum: ['UPI', 'DEBIT_CARD', 'CREDIT_CARD', 'NET_BANKING', 'ATM', 'OTHER'],
+      default: 'OTHER',
+    },
+    transactionReference: {
+      type: String,
+      trim: true,
+      sparse: true,
+      default: null,
+    },
+    fingerprint: {
+      type: String,
+      trim: true,
+      sparse: true,
+      default: null,
+    },
+    rawSender: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: null,
+    },
+    transactionType: {
+      type: String,
+      enum: ['expense', 'income', 'refund', 'cash_withdrawal'],
+      default: 'expense',
+    },
     createdAt: {
       type: Date,
       default: Date.now,
@@ -76,5 +117,15 @@ const expenseSchema = new mongoose.Schema(
 // Compound indexes for performant multi-tenant monthly querying and category sorting
 expenseSchema.index({ userId: 1, date: -1, createdAt: -1 });
 expenseSchema.index({ userId: 1, category: 1, date: -1 });
+
+// Deduplication compound indexes for SMS tracking companion
+expenseSchema.index(
+  { userId: 1, transactionReference: 1 },
+  { sparse: true }
+);
+expenseSchema.index(
+  { userId: 1, fingerprint: 1 },
+  { sparse: true }
+);
 
 export const Expense = mongoose.models.Expense || mongoose.model('Expense', expenseSchema);

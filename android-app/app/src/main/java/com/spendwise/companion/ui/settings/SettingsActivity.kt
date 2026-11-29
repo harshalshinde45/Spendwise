@@ -1,0 +1,83 @@
+package com.spendwise.companion.ui.settings
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.spendwise.companion.SpendWiseApp
+import com.spendwise.companion.data.api.ApiClient
+import com.spendwise.companion.data.model.UpdateSettingsRequest
+import com.spendwise.companion.databinding.ActivitySettingsBinding
+import com.spendwise.companion.ui.auth.LoginActivity
+import kotlinx.coroutines.launch
+
+class SettingsActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivitySettingsBinding
+    private val prefs by lazy { SpendWiseApp.instance.preferencesManager }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivitySettingsBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        setupViews()
+    }
+
+    private fun setupViews() {
+        binding.tvConfiguredServerUrl.text = prefs.backendUrl
+        binding.switchTracking.isChecked = prefs.isSmsTrackingEnabled
+
+        binding.switchTracking.setOnCheckedChangeListener { _, isChecked ->
+            prefs.isSmsTrackingEnabled = isChecked
+            syncTrackingStateWithBackend(isChecked)
+        }
+
+        binding.btnDisconnect.setOnClickListener {
+            showDisconnectConfirmation()
+        }
+    }
+
+    private fun showDisconnectConfirmation() {
+        AlertDialog.Builder(this)
+            .setTitle(com.spendwise.companion.R.string.disconnect_confirm_title)
+            .setMessage(com.spendwise.companion.R.string.disconnect_confirm_message)
+            .setPositiveButton("Disconnect") { _, _ ->
+                disconnectDevice()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun disconnectDevice() {
+        val token = prefs.authToken
+        lifecycleScope.launch {
+            if (!token.isNullOrBlank()) {
+                try {
+                    val api = ApiClient.getApi(prefs.backendUrl)
+                    api.disconnectDevice("Bearer $token")
+                } catch (_: Exception) {
+                    // Best-effort remote unlink; local wipe is mandatory
+                }
+            }
+
+            prefs.clearSession()
+            val intent = Intent(this@SettingsActivity, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            startActivity(intent)
+            finish()
+        }
+    }
+
+    private fun syncTrackingStateWithBackend(enabled: Boolean) {
+        val token = prefs.authToken ?: return
+        lifecycleScope.launch {
+            try {
+                val api = ApiClient.getApi(prefs.backendUrl)
+                api.updateSettings("Bearer $token", UpdateSettingsRequest(smsTrackingEnabled = enabled))
+            } catch (_: Exception) {}
+        }
+    }
+}

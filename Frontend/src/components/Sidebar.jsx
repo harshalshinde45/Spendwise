@@ -9,6 +9,7 @@ import {
   Sparkles,
   Target,
   Settings,
+  Smartphone,
   Plus,
   PanelLeftClose,
   PanelLeftOpen,
@@ -70,6 +71,12 @@ export function Sidebar({ activeTab, onTabChange }) {
       group: 'Planning',
       items: [
         { id: 'goals', label: 'Savings Goals', icon: Target },
+      ],
+    },
+    {
+      group: 'Automation',
+      items: [
+        { id: 'sms-tracking', label: 'SMS Tracking', icon: Smartphone },
       ],
     },
     {

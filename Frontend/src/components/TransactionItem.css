@@ -70,6 +70,36 @@
   border: 1px solid var(--color-border);
 }
 
+.sms-source-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  background-color: rgba(34, 197, 94, 0.12);
+  color: #16a34a;
+  border-radius: var(--radius-xs);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .sms-source-tag {
+  background-color: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.trans-method-pill {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-primary);
+  background-color: var(--bg-surface-subtle);
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+}
+
 .trans-meta-line {
   font-family: var(--font-family-body);
   display: flex;

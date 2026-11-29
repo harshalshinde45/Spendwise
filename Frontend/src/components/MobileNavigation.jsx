@@ -6,6 +6,7 @@ import {
   PieChart,
   Target,
   Settings,
+  Smartphone,
   Plus,
   MoreHorizontal,
   X,
@@ -33,7 +34,7 @@ export function MobileNavigation({ activeTab, onTabChange }) {
     .map((p) => p[0].toUpperCase())
     .join('');
 
-  const isMoreActive = ['analytics', 'goals', 'settings'].includes(activeTab);
+  const isMoreActive = ['analytics', 'goals', 'sms-tracking', 'settings'].includes(activeTab);
 
   const handleTabSelect = (tabId) => {
     onTabChange(tabId);
@@ -197,6 +198,20 @@ export function MobileNavigation({ activeTab, onTabChange }) {
                 <div className="more-item-text">
                   <span className="more-item-title">Savings Goals</span>
                   <span className="more-item-desc">Track financial targets</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className={`mobile-more-item ${activeTab === 'sms-tracking' ? 'active' : ''}`}
+                onClick={() => handleTabSelect('sms-tracking')}
+              >
+                <div className="more-item-icon-wrap sms-tracking">
+                  <Smartphone size={20} />
+                </div>
+                <div className="more-item-text">
+                  <span className="more-item-title">SMS Tracking</span>
+                  <span className="more-item-desc">Android bank &amp; UPI sync</span>
                 </div>
               </button>
 

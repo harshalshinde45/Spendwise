@@ -11,6 +11,7 @@ import migrationRoutes from './routes/migrationRoutes.js';
 import healthRoutes from './routes/healthRoutes.js';
 import goalRoutes from './routes/goalRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
+import mobileRoutes from './routes/mobileRoutes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -131,6 +132,7 @@ export function createApp() {
   app.use('/api/analytics', apiLimiter, analyticsRoutes);
   app.use('/api/goals', apiLimiter, goalRoutes);
   app.use('/api/ai', aiRoutes);
+  app.use('/api/mobile', apiLimiter, mobileRoutes);
   app.use('/api', apiLimiter, migrationRoutes);
 
   // Fallback handlers

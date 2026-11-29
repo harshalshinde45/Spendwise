@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpendWise Companion</string>
+    <string name="tagline">Automatic SMS Expense Courier for SpendWise Web</string>
+
+    <!-- Auth -->
+    <string name="login_title">Connect SpendWise Account</string>
+    <string name="login_subtitle">Sign in with your existing SpendWise web credentials to pair this companion device.</string>
+    <string name="email_hint">Email address</string>
+    <string name="password_hint">Password</string>
+    <string name="backend_url_hint">Backend Server URL (e.g. http://10.0.2.2:5001/api)</string>
+    <string name="btn_connect">Connect Account</string>
+    <string name="connecting">Connecting...</string>
+
+    <!-- Intro -->
+    <string name="intro_title">Hands-Free Expense Tracking</string>
+    <string name="intro_body">SpendWise Companion senses your bank debits and UPI payments in real time and synchronizes them directly into your SpendWise web workspace.</string>
+    <string name="intro_feature_1_title">Zero Manual Typing</string>
+    <string name="intro_feature_1_desc">Detects transaction amounts, merchants, and reference numbers automatically.</string>
+    <string name="intro_feature_2_title">100% Private &amp; Local</string>
+    <string name="intro_feature_2_desc">All message processing happens on this phone. Personal chats and OTPs are never stored or transmitted.</string>
+    <string name="btn_get_started">Continue to Privacy Policy</string>
+
+    <!-- Privacy Screen -->
+    <string name="privacy_title">Your Privacy Is Sacred</string>
+    <string name="privacy_philosophy">\"SpendWise tracks your money, not your conversations.\"</string>
+    <string name="privacy_rule_1">Never uploads your SMS inbox or raw messages.</string>
+    <string name="privacy_rule_2">OTPs, passwords, and verification codes are discarded immediately on-device.</string>
+    <string name="privacy_rule_3">Personal conversations and promotional alerts are strictly ignored.</string>
+    <string name="privacy_rule_4">Transmits only structured amounts and dates over encrypted HTTPS.</string>
+    <string name="privacy_rule_5">SMS permission is completely optional and can be turned off anytime.</string>
+    <string name="btn_proceed_to_permission">Review Permission</string>
+
+    <!-- Permission Flow -->
+    <string name="permission_title">SMS Auto Tracking</string>
+    <string name="permission_explanation">SpendWise can automatically identify your bank and UPI transaction messages to help track your expenses. We only process financial transaction messages. Your personal conversations and OTPs are ignored.</string>
+    <string name="btn_enable_tracking">Enable SMS Tracking</string>
+    <string name="btn_maybe_later">Maybe Later</string>
+
+    <!-- Status Hub -->
+    <string name="status_title">SpendWise Courier</string>
+    <string name="status_monitoring_active">Active &amp; Monitoring</string>
+    <string name="status_monitoring_paused">SMS Tracking Disabled</string>
+    <string name="status_monitoring_revoked">Permission Revoked</string>
+    <string name="status_device_connected">Connected to %s</string>
+    <string name="last_synced">Last sync: %s</string>
+    <string name="total_imported_label">Total Auto-Tracked</string>
+    <string name="recent_transactions_header">Recently Detected</string>
+    <string name="no_recent_transactions">No transactions detected yet. New bank and UPI SMS messages will appear here once processed.</string>
+    <string name="btn_sync_now">Sync Now</string>
+    <string name="btn_settings">Settings</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Companion Settings</string>
+    <string name="setting_tracking_toggle">SMS Auto-Detection</string>
+    <string name="setting_tracking_toggle_summary">Listen for incoming bank and UPI debit SMS messages.</string>
+    <string name="setting_server_url">Backend Server Endpoint</string>
+    <string name="setting_privacy_info">Privacy Information</string>
+    <string name="btn_disconnect">Disconnect Companion Device</string>
+    <string name="disconnect_confirm_title">Disconnect Companion?</string>
+    <string name="disconnect_confirm_message">This will unlink this Android phone from your SpendWise account. Your existing expenses on the website will remain intact.</string>
+</resources>

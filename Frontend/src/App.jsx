@@ -9,6 +9,7 @@ import { BudgetsPage } from './pages/BudgetsPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { SavingsGoalsPage } from './pages/SavingsGoalsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SmsTrackingPage } from './pages/SmsTrackingPage';
 
 export function SpendWiseApp() {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -22,6 +23,7 @@ export function SpendWiseApp() {
       {(activeTab === 'budgets' || activeTab === 'time-machine') && <BudgetsPage />}
       {activeTab === 'analytics' && <AnalyticsPage />}
       {activeTab === 'goals' && <SavingsGoalsPage />}
+      {activeTab === 'sms-tracking' && <SmsTrackingPage />}
       {activeTab === 'settings' && <SettingsPage />}
     </AppLayout>
   );
