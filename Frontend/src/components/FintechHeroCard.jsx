@@ -3,6 +3,7 @@ import { useExpense } from '../context/ExpenseContext';
 import { useAuth } from '../context/AuthContext';
 import { formatINR } from '../utils/currency';
 import { formatMonthReadable } from '../utils/dates';
+import { isOutgoingExpense } from '../utils/calculations';
 import { Wallet, ArrowRight, TrendingDown, Target, Zap } from 'lucide-react';
 import './FintechHeroCard.css';
 
@@ -19,15 +20,17 @@ export function FintechHeroCard({ greeting = 'Hello', onNavigateToTransactions }
 
   const monthLabel = formatMonthReadable(selectedMonth);
   const userName = user?.name ? user.name.split(' ')[0] : 'Member';
-  const transactionCount = monthlyExpenses.length;
+  const outgoingTransactions = monthlyExpenses.filter(isOutgoingExpense);
+  const transactionCount = outgoingTransactions.length;
 
-  // Calculate daily average spend
+  // Calculate accurate daily average spend for active or past months
   const parts = (selectedMonth || '').split('-');
   const year = parseInt(parts[0], 10);
   const month = parseInt(parts[1], 10);
   const now = new Date();
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
-  const days = isCurrentMonth ? Math.max(1, now.getDate()) : 30;
+  const daysInMonth = !isNaN(year) && !isNaN(month) ? new Date(year, month, 0).getDate() : 30;
+  const days = isCurrentMonth ? Math.max(1, now.getDate()) : daysInMonth;
   const avgDailyPaise = Math.round(monthlyTotalPaise / days);
 
   return (
@@ -48,9 +51,9 @@ export function FintechHeroCard({ greeting = 'Hello', onNavigateToTransactions }
           />
           <defs>
             <linearGradient id="fintechOrangeGlow" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#FF6B2C" />
-              <stop offset="60%" stopColor="#EA571D" />
-              <stop offset="100%" stopColor="#FF9F2E" />
+              <stop offset="0%" stopColor="#BB7125" />
+              <stop offset="55%" stopColor="#D68E3F" />
+              <stop offset="100%" stopColor="#4B3317" />
             </linearGradient>
           </defs>
         </svg>

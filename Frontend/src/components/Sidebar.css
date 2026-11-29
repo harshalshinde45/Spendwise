@@ -1,6 +1,6 @@
 .app-sidebar {
   width: var(--sidebar-width);
-  background-color: var(--bg-sidebar);
+  background: linear-gradient(180deg, var(--bg-sidebar) 0%, #09183B 72%, #191B2C 100%);
   color: var(--sidebar-text);
   border-right: 1px solid var(--sidebar-border);
   display: flex;
@@ -72,9 +72,9 @@
 .brand-tagline {
   font-family: var(--font-family-body);
   font-size: 10px;
-  color: var(--accent-secondary);
+  color: #D68E3F;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -87,18 +87,19 @@
 .sidebar-add-btn {
   width: 100%;
   justify-content: center;
-  background-color: var(--accent-primary);
+  background: linear-gradient(135deg, #BB7125 0%, #9A5A1B 100%);
   color: #FFFFFF;
-  box-shadow: 0 4px 14px rgba(255, 107, 44, 0.35);
+  box-shadow: 0 5px 16px rgba(187, 113, 37, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   font-weight: var(--font-weight-semibold);
   height: 42px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(214, 142, 63, 0.35);
   border-radius: var(--radius-sm);
 }
 
 .sidebar-add-btn:hover:not(:disabled) {
-  background-color: var(--accent-primary-hover);
-  box-shadow: 0 6px 18px rgba(255, 107, 44, 0.45);
+  background: linear-gradient(135deg, #CE7F2D 0%, #4B3317 100%);
+  box-shadow: 0 7px 22px rgba(187, 113, 37, 0.48);
+  transform: translateY(-1px);
 }
 
 .sidebar-add-btn.collapsed {
@@ -164,23 +165,24 @@
 }
 
 .nav-item.active {
-  background-color: rgba(255, 107, 44, 0.14);
+  background: linear-gradient(90deg, rgba(187, 113, 37, 0.24) 0%, rgba(75, 51, 23, 0.12) 100%);
   color: #FFFFFF;
   font-weight: var(--font-weight-semibold);
+  border: 1px solid rgba(187, 113, 37, 0.26);
 }
 
 .nav-item.active .nav-icon {
-  color: var(--accent-primary);
+  color: #E0984B;
 }
 
 .nav-item.active::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 8px;
-  bottom: 8px;
+  top: 7px;
+  bottom: 7px;
   width: 3.5px;
-  background-color: var(--accent-primary);
+  background: linear-gradient(180deg, #E0984B 0%, #BB7125 100%);
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
 }
 

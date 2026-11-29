@@ -153,7 +153,7 @@
 .ai-entry-textarea:focus {
   outline: none;
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px rgba(255, 107, 44, 0.18);
+  box-shadow: 0 0 0 3px rgba(187, 113, 37, 0.22);
 }
 
 .ai-error-banner {

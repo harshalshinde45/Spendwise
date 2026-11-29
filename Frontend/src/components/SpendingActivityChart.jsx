@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { formatINR, paiseToRupees } from '../utils/currency';
 import { formatMonthReadable } from '../utils/dates';
+import { isOutgoingExpense } from '../utils/calculations';
 import { Activity, Calendar } from 'lucide-react';
 import './SpendingActivityChart.css';
 
@@ -28,7 +29,7 @@ export function SpendingActivityChart({ expenses = [], selectedMonth = '' }) {
     const totalDays = !isNaN(year) && !isNaN(month) ? new Date(year, month, 0).getDate() : 30;
 
     const monthExpenses = expenses.filter(
-      (e) => e && typeof e.date === 'string' && e.date.startsWith(selectedMonth)
+      (e) => e && typeof e.date === 'string' && e.date.startsWith(selectedMonth) && isOutgoingExpense(e)
     );
 
     if (viewMode === 'daily') {

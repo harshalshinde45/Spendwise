@@ -2,17 +2,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 13px 16px;
   background-color: var(--bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
   gap: var(--space-3);
 }
 
 .transaction-row:hover {
-  background-color: var(--bg-surface-subtle);
-  border-color: var(--color-border);
+  background-color: var(--bg-surface);
+  border-color: rgba(187, 113, 37, 0.42);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
 
 .trans-left {

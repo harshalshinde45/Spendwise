@@ -88,7 +88,7 @@ function AuthRouter() {
               xmlns="http://www.w3.org/2000/svg"
               className="brand-svg"
             >
-              <rect x="2" y="2" width="24" height="24" rx="7" fill="var(--accent-primary, #A9553D)" />
+              <rect x="2" y="2" width="24" height="24" rx="7" fill="var(--accent-primary, #BB7125)" />
               <path
                 d="M14 6V22M14 6C17.5 6 20.5 8.5 20.5 11.5C20.5 14.5 16 15.5 14 16C12 16.5 7.5 17.5 7.5 20.5"
                 stroke="#FFFFFF"
@@ -103,8 +103,8 @@ function AuthRouter() {
             className="auth-btn-spinner"
             style={{
               margin: '0 auto 14px auto',
-              borderColor: 'var(--color-border, #DCD6C9)',
-              borderTopColor: 'var(--accent-primary, #A9553D)',
+              borderColor: 'var(--color-border, #E5DFD5)',
+              borderTopColor: 'var(--accent-primary, #BB7125)',
               width: '24px',
               height: '24px',
             }}

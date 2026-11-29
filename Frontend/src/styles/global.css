@@ -110,24 +110,29 @@ a:hover {
 }
 
 .btn-primary {
-  background-color: var(--accent-primary);
-  color: var(--text-inverse);
-  box-shadow: var(--shadow-xs);
+  background: linear-gradient(135deg, var(--accent-primary) 0%, #9E5C1B 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(187, 113, 37, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(75, 51, 23, 0.18);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-primary-hover);
+  background: linear-gradient(135deg, var(--accent-primary-hover) 0%, var(--brand-vandyke, #4B3317) 100%);
+  box-shadow: 0 6px 18px rgba(187, 113, 37, 0.36);
+  transform: translateY(-1px);
 }
 
 .btn-secondary {
   background-color: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: var(--bg-surface-subtle);
-  border-color: var(--color-border);
+  background-color: var(--bg-accent-subtle);
+  border-color: rgba(187, 113, 37, 0.45);
+  color: var(--text-primary);
 }
 
 .btn-subtle {
@@ -205,9 +210,9 @@ a:hover {
   height: 52px;
   padding: 0 20px;
   border-radius: var(--radius-full);
-  background-color: var(--accent-primary);
-  color: var(--text-inverse);
-  box-shadow: 0 4px 14px rgba(169, 85, 61, 0.35);
+  background: linear-gradient(135deg, var(--accent-primary) 0%, #9E5C1B 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px rgba(187, 113, 37, 0.4);
   font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-sm);
   align-items: center;
@@ -216,9 +221,9 @@ a:hover {
 }
 
 .btn-fab:hover:not(:disabled) {
-  background-color: var(--accent-primary-hover);
+  background: linear-gradient(135deg, var(--accent-primary-hover) 0%, #4B3317 100%);
   transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(169, 85, 61, 0.45);
+  box-shadow: 0 8px 24px rgba(187, 113, 37, 0.48);
 }
 
 .btn-fab:active:not(:disabled) {
@@ -237,7 +242,12 @@ a:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.card:hover {
+  border-color: rgba(187, 113, 37, 0.24);
 }
 
 /* Form controls */

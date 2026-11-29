@@ -7,24 +7,24 @@ export const CATEGORIES = [
     id: 'food',
     name: 'Food',
     iconName: 'Utensils',
-    color: '#FF6B2C', // Signature Vibrant Orange
-    bgColor: '#FFF2EC',
+    color: '#BB7125', // Signature Raw Sienna
+    bgColor: '#FAF2E6',
     examples: 'Groceries, dining out, snacks, coffee'
   },
   {
     id: 'transport',
     name: 'Transport',
     iconName: 'Bus',
-    color: '#2563EB', // Cobalt Blue
-    bgColor: '#EFF6FF',
+    color: '#1C3E7A', // Deep Royal Indigo
+    bgColor: '#EDF2FA',
     examples: 'Public transit, fuel, rideshare, parking'
   },
   {
     id: 'rent-bills',
     name: 'Rent & Bills',
     iconName: 'Home',
-    color: '#7C3AED', // Violet
-    bgColor: '#F5F3FF',
+    color: '#4B3317', // Signature Vandyke Brown
+    bgColor: '#F3ECE4',
     examples: 'Rent, electricity, water, internet, recharge'
   },
   {

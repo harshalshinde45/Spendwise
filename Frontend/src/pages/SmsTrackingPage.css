@@ -153,7 +153,7 @@
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, var(--status-success), var(--accent-primary));
+  background: linear-gradient(90deg, #051230 0%, #4B3317 45%, #BB7125 100%);
 }
 
 .sms-status-card.disconnected::before {

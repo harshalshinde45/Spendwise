@@ -1,54 +1,69 @@
 :root {
-  /* SpendWise Modern Fintech Design System (Orange, Black, White, Light-Grey) */
-  --bg-app: #F8F8F7;
+  /* ==========================================================================
+     SpendWise Executive Palette — Raw Sienna • Vandyke Brown • Deep Indigo
+     Raw Sienna:    RGB(187, 113, 37)  -> #BB7125
+     Vandyke Brown: RGB(75, 51, 23)    -> #4B3317
+     Deep Indigo:   RGB(5, 18, 48)     -> #051230
+     ========================================================================== */
+  --brand-sienna: #BB7125;
+  --brand-sienna-light: #D68E3F;
+  --brand-sienna-dark: #9A5A1B;
+  --brand-vandyke: #4B3317;
+  --brand-vandyke-soft: #644522;
+  --brand-indigo: #051230;
+  --brand-indigo-elevated: #0C1E4A;
+
+  /* App Surfaces (Warm Ivory Canvas + Crisp White Cards) */
+  --bg-app: #F6F4EF;
   --bg-surface: #FFFFFF;
   --bg-surface-elevated: #FFFFFF;
-  --bg-surface-subtle: #F1F2F0;
-  --bg-surface-dark: #171816;
-  --bg-accent-subtle: #FFF2EC;
-  --bg-accent-hover: #FFE6D9;
+  --bg-surface-subtle: #EFECE5;
+  --bg-surface-dark: #051230;
+  --bg-accent-subtle: #FAF2E6;
+  --bg-accent-hover: #F3E4CE;
 
-  /* Dedicated Sidebar Tokens (Black & Charcoal #171816) */
-  --bg-sidebar: #171816;
-  --sidebar-text: #F8F8F7;
-  --sidebar-text-secondary: #9B9D96;
-  --sidebar-text-muted: #6C6E67;
-  --sidebar-border: #242522;
-  --sidebar-hover: rgba(255, 255, 255, 0.08);
-  --sidebar-active: #FF6B2C;
-  --sidebar-active-bg: rgba(255, 107, 44, 0.15);
+  /* Dedicated Sidebar Tokens (Deep Indigo #051230 + Raw Sienna Highlights) */
+  --bg-sidebar: #051230;
+  --sidebar-text: #F7F4EE;
+  --sidebar-text-secondary: #A6B2CC;
+  --sidebar-text-muted: #6C7B9E;
+  --sidebar-border: rgba(187, 113, 37, 0.18);
+  --sidebar-hover: rgba(187, 113, 37, 0.11);
+  --sidebar-active: #D68E3F;
+  --sidebar-active-bg: rgba(187, 113, 37, 0.18);
 
-  --text-primary: #171816;
-  --text-secondary: #777972;
-  --text-muted: #9B9D96;
+  /* Typography Contrast Anchored in Deep Indigo & Warm Espresso */
+  --text-primary: #051230;
+  --text-secondary: #5A5147;
+  --text-muted: #8B8175;
   --text-inverse: #FFFFFF;
 
-  /* Primary Action & Accents: Signature Fintech Vibrant Orange */
-  --accent-primary: #FF6B2C;
-  --accent-primary-hover: #EA571D;
-  --accent-primary-active: #D3460F;
-  --accent-secondary: #171816;
+  /* Primary Action & Accents: Burnished Raw Sienna */
+  --accent-primary: #BB7125;
+  --accent-primary-hover: #A35F1C;
+  --accent-primary-active: #8A4F15;
+  --accent-secondary: #4B3317;
 
-  --color-border: #E8E9E6;
-  --color-border-subtle: #F0F1EE;
-  --color-border-focus: #FF6B2C;
+  --color-border: #E5DFD5;
+  --color-border-subtle: #EFEBE4;
+  --color-border-focus: #BB7125;
 
-  /* Status Tokens: Restrained Emerald Green & Amber Alert */
-  --status-success: #55B982;
-  --status-success-bg: #EDF8F2;
-  --status-success-border: #C6ECD7;
+  /* Status Tokens: Harmonized with Luxury Wealth Palette */
+  --status-success: #1E8E61;
+  --status-success-bg: #ECF7F2;
+  --status-success-border: #BEE5D4;
 
-  --status-warning: #FF9F2E;
-  --status-warning-bg: #FFF7ED;
-  --status-warning-border: #FED7AA;
+  --status-warning: #BB7125;
+  --status-warning-bg: #FAF2E6;
+  --status-warning-border: #E8CDA8;
 
-  --status-danger: #E64848;
-  --status-danger-bg: #FDF2F2;
-  --status-danger-border: #FACDCD;
+  --status-danger: #C83E3B;
+  --status-danger-bg: #FDF1F0;
+  --status-danger-border: #F5C7C6;
 
-  --status-info: #FF6B2C;
-  --status-info-bg: #FFF2EC;
-  --status-info-border: #FED7AA;
+  --status-info: #0C2D6B;
+  --status-info-bg: #EDF2FA;
+  --status-info-border: #C5D5F0;
 
   /* Typography System */
   --font-family-display: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -96,106 +111,108 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  /* Shadows - Crisp, modern ambient drop shadows */
-  --shadow-xs: 0 1px 2px rgba(23, 24, 22, 0.04);
-  --shadow-sm: 0 2px 6px rgba(23, 24, 22, 0.05), 0 1px 2px rgba(23, 24, 22, 0.03);
-  --shadow-md: 0 6px 16px rgba(23, 24, 22, 0.06), 0 2px 4px rgba(23, 24, 22, 0.03);
-  --shadow-lg: 0 14px 32px rgba(23, 24, 22, 0.08), 0 4px 8px rgba(23, 24, 22, 0.03);
-  --shadow-orange: 0 8px 24px rgba(255, 107, 44, 0.25);
+  /* Shadows - Indigo-Tinted Refined Ambient Elevation */
+  --shadow-xs: 0 1px 2px rgba(5, 18, 48, 0.045);
+  --shadow-sm: 0 3px 10px rgba(5, 18, 48, 0.055), 0 1px 2px rgba(5, 18, 48, 0.03);
+  --shadow-md: 0 8px 22px rgba(5, 18, 48, 0.075), 0 2px 5px rgba(5, 18, 48, 0.035);
+  --shadow-lg: 0 18px 38px rgba(5, 18, 48, 0.11), 0 5px 12px rgba(5, 18, 48, 0.045);
+  --shadow-accent: 0 8px 24px rgba(187, 113, 37, 0.28);
+  --shadow-orange: var(--shadow-accent);
 
   /* Layout dimensions */
-  --sidebar-width: 260px;
+  --sidebar-width: 264px;
   --header-height: 64px;
   --max-content-width: 1240px;
 
   /* Transitions */
-  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 0.16s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-smooth: 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-smooth: 0.36s cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Weather Feature Tokens */
-  --weather-sunny-bg: #FFF7ED;
-  --weather-sunny-text: #EA580C;
-  --weather-sunny-border: #FED7AA;
-  --weather-cloudy-bg: #F1F2F0;
-  --weather-cloudy-text: #4B5563;
-  --weather-cloudy-border: #E5E7EB;
-  --weather-rainy-bg: #EFF6FF;
-  --weather-rainy-text: #2563EB;
-  --weather-rainy-border: #BFDBFE;
-  --weather-storm-bg: #FDF2F2;
-  --weather-storm-text: #DC2626;
-  --weather-storm-border: #FECACA;
+  --weather-sunny-bg: #FAF2E6;
+  --weather-sunny-text: #9A5A1B;
+  --weather-sunny-border: #E8CDA8;
+  --weather-cloudy-bg: #EFECE5;
+  --weather-cloudy-text: #4B3317;
+  --weather-cloudy-border: #DDD5C9;
+  --weather-rainy-bg: #EDF2FA;
+  --weather-rainy-text: #153A82;
+  --weather-rainy-border: #C5D5F0;
+  --weather-storm-bg: #FDF1F0;
+  --weather-storm-text: #B8322F;
+  --weather-storm-border: #F5C7C6;
 }
 
 [data-theme="dark"] {
-  /* Color Palette - Deep Charcoal Black with Vibrant Orange & Clean Accents */
-  --bg-app: #111210;
-  --bg-surface: #181917;
-  --bg-surface-elevated: #212320;
-  --bg-surface-subtle: #1C1E1B;
-  --bg-surface-dark: #0A0A09;
-  --bg-accent-subtle: rgba(255, 107, 44, 0.12);
-  --bg-accent-hover: rgba(255, 107, 44, 0.2);
+  /* Dark Mode — Deep Indigo #051230 Base • Vandyke Brown Warmth • Luminous Raw Sienna */
+  --bg-app: #040D22;
+  --bg-surface: #081636;
+  --bg-surface-elevated: #0F224D;
+  --bg-surface-subtle: #0C1B3E;
+  --bg-surface-dark: #020816;
+  --bg-accent-subtle: rgba(187, 113, 37, 0.16);
+  --bg-accent-hover: rgba(187, 113, 37, 0.26);
 
-  --bg-sidebar: #0D0E0C;
-  --sidebar-text: #F8F8F7;
-  --sidebar-text-secondary: #A0A29A;
-  --sidebar-text-muted: #6B6D66;
-  --sidebar-border: #1E201D;
-  --sidebar-hover: rgba(255, 255, 255, 0.06);
-  --sidebar-active: #FF6B2C;
-  --sidebar-active-bg: rgba(255, 107, 44, 0.2);
+  --bg-sidebar: #030A1B;
+  --sidebar-text: #F6F2EA;
+  --sidebar-text-secondary: #9CAAD0;
+  --sidebar-text-muted: #66779E;
+  --sidebar-border: rgba(187, 113, 37, 0.18);
+  --sidebar-hover: rgba(187, 113, 37, 0.12);
+  --sidebar-active: #E0984B;
+  --sidebar-active-bg: rgba(187, 113, 37, 0.22);
 
-  --text-primary: #F8F8F7;
-  --text-secondary: #A0A29A;
-  --text-muted: #6B6D66;
-  --text-inverse: #111210;
+  --text-primary: #F6F2EA;
+  --text-secondary: #A6B2CC;
+  --text-muted: #6C7B9E;
+  --text-inverse: #FFFFFF;
 
-  --accent-primary: #FF6B2C;
-  --accent-primary-hover: #FF7E45;
-  --accent-primary-active: #EA571D;
-  --accent-secondary: #F8F8F7;
+  --accent-primary: #D18536;
+  --accent-primary-hover: #E0984B;
+  --accent-primary-active: #BB7125;
+  --accent-secondary: #E8C79B;
 
-  --color-border: #262824;
-  --color-border-subtle: #1E201D;
-  --color-border-focus: #FF6B2C;
+  --color-border: #162850;
+  --color-border-subtle: #0F1F42;
+  --color-border-focus: #D18536;
 
-  /* Status Tokens - Balanced for dark surfaces */
-  --status-success: #55B982;
-  --status-success-bg: rgba(85, 185, 130, 0.15);
-  --status-success-border: rgba(85, 185, 130, 0.3);
+  /* Status Tokens - Dark Deep Indigo */
+  --status-success: #45C48D;
+  --status-success-bg: rgba(69, 196, 141, 0.14);
+  --status-success-border: rgba(69, 196, 141, 0.28);
 
-  --status-warning: #FF9F2E;
-  --status-warning-bg: rgba(255, 159, 46, 0.15);
-  --status-warning-border: rgba(255, 159, 46, 0.3);
+  --status-warning: #E0984B;
+  --status-warning-bg: rgba(187, 113, 37, 0.18);
+  --status-warning-border: rgba(209, 133, 54, 0.35);
 
-  --status-danger: #E64848;
-  --status-danger-bg: rgba(230, 72, 72, 0.15);
-  --status-danger-border: rgba(230, 72, 72, 0.3);
+  --status-danger: #EF6B68;
+  --status-danger-bg: rgba(239, 107, 104, 0.15);
+  --status-danger-border: rgba(239, 107, 104, 0.32);
 
-  --status-info: #FF6B2C;
-  --status-info-bg: rgba(255, 107, 44, 0.15);
-  --status-info-border: rgba(255, 107, 44, 0.3);
+  --status-info: #78A6F5;
+  --status-info-bg: rgba(120, 166, 245, 0.14);
+  --status-info-border: rgba(120, 166, 245, 0.3);
 
-  /* Shadows - Adapted for dark backdrop */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.65), 0 4px 8px rgba(0, 0, 0, 0.35);
-  --shadow-orange: 0 8px 24px rgba(255, 107, 44, 0.35);
+  /* Shadows - Dark Indigo Backdrop */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.7), 0 5px 12px rgba(0, 0, 0, 0.4);
+  --shadow-accent: 0 8px 26px rgba(187, 113, 37, 0.38);
+  --shadow-orange: var(--shadow-accent);
 
   /* Weather Feature Tokens - Dark Mode */
-  --weather-sunny-bg: rgba(255, 107, 44, 0.15);
-  --weather-sunny-text: #FF9E66;
-  --weather-sunny-border: rgba(255, 107, 44, 0.3);
-  --weather-cloudy-bg: #1C1E1B;
-  --weather-cloudy-text: #A0A29A;
-  --weather-cloudy-border: #262824;
-  --weather-rainy-bg: #162432;
-  --weather-rainy-text: #76A9D9;
-  --weather-rainy-border: #223C56;
-  --weather-storm-bg: #321919;
-  --weather-storm-text: #F17B7B;
-  --weather-storm-border: #592929;
+  --weather-sunny-bg: rgba(187, 113, 37, 0.18);
+  --weather-sunny-text: #E5A763;
+  --weather-sunny-border: rgba(187, 113, 37, 0.36);
+  --weather-cloudy-bg: rgba(75, 51, 23, 0.28);
+  --weather-cloudy-text: #D6C4AE;
+  --weather-cloudy-border: rgba(187, 113, 37, 0.25);
+  --weather-rainy-bg: #0D2047;
+  --weather-rainy-text: #8BB4F6;
+  --weather-rainy-border: #1D3A73;
+  --weather-storm-bg: rgba(200, 62, 59, 0.18);
+  --weather-storm-text: #F48C8A;
+  --weather-storm-border: rgba(200, 62, 59, 0.38);
 }
