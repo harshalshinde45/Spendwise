@@ -22,7 +22,8 @@ class TransactionAdapter(
         val txn = transactions[position]
         holder.binding.tvItemMerchant.text = txn.merchant.ifBlank { txn.category }
         val rupees = txn.amountPaise / 100.0
-        holder.binding.tvItemAmount.text = String.format(Locale.getDefault(), "₹%.2f", rupees)
+        val prefix = if (txn.type == "refund" || txn.type == "income") "+" else ""
+        holder.binding.tvItemAmount.text = String.format(Locale.getDefault(), "%s₹%.2f", prefix, rupees)
 
         val refPart = if (!txn.transactionReference.isNullOrBlank()) " • Ref: ${txn.transactionReference}" else ""
         holder.binding.tvItemMeta.text = "${txn.paymentMethod} • ${txn.rawSender}$refPart • ${txn.date}"

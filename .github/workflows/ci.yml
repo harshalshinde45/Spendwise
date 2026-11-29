@@ -42,7 +42,7 @@ jobs:
         env:
           NODE_ENV: test
           JWT_SECRET: ci_test_jwt_secret_spendwise_2026
-        run: node --test test/auth.test.js test/validation.test.js test/security.test.js test/database.test.js test/ai.test.js
+        run: node --test test/auth.test.js test/backend.test.js test/security.test.js test/ai.test.js
 
   android-companion:
     name: Android Companion Build & Unit Tests

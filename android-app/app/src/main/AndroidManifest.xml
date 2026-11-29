@@ -53,7 +53,7 @@
         <!-- Optional Play-Store-Friendly NotificationListenerService for whitelisted Bank/UPI notifications -->
         <service
             android:name=".sms.BankNotificationListener"
-            android:exported="false"
+            android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

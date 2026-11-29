@@ -7,11 +7,13 @@ import {
   disconnectDevice,
 } from '../controllers/mobileController.js';
 import { requireAuth, requireActiveMobileToken } from '../middleware/auth.js';
+import { requireDatabase } from '../config/database.js';
 
 const router = Router();
 
-// Protect all mobile integration endpoints with user authentication + revocation check
+// Protect all mobile integration endpoints with auth, DB guard, and token revocation check
 router.use(requireAuth);
+router.use(requireDatabase);
 router.use(requireActiveMobileToken);
 
 router.post('/transactions/import', importTransactions);

@@ -7,6 +7,7 @@ import { CategoryChart } from '../components/CategoryChart';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { formatINR } from '../utils/currency';
 import { formatMonthReadable } from '../utils/dates';
+import { isOutgoingExpense } from '../utils/calculations';
 import { Award, Calculator, Receipt, PieChart as PieIcon } from 'lucide-react';
 import './AnalyticsPage.css';
 
@@ -20,11 +21,12 @@ export function AnalyticsPage() {
 
   const monthLabel = formatMonthReadable(selectedMonth);
 
-  // Computed metrics
+  // Computed metrics (outgoing spending only — exclude refunds & income)
+  const outgoingExpenses = monthlyExpenses.filter(isOutgoingExpense);
   const topCategory = categoryTotals.length > 0 ? categoryTotals[0] : null;
   const avgExpensePaise =
-    monthlyExpenses.length > 0
-      ? Math.round(monthlyTotalPaise / monthlyExpenses.length)
+    outgoingExpenses.length > 0
+      ? Math.round(monthlyTotalPaise / outgoingExpenses.length)
       : 0;
 
   return (
@@ -60,7 +62,7 @@ export function AnalyticsPage() {
           <div className="insight-content">
             <span className="insight-label">Average Expense</span>
             <span className="insight-value">{formatINR(avgExpensePaise)}</span>
-            <span className="insight-detail">Across {monthlyExpenses.length} transactions</span>
+            <span className="insight-detail">Across {outgoingExpenses.length} outgoing transactions</span>
           </div>
         </div>
 
@@ -82,7 +84,7 @@ export function AnalyticsPage() {
       {/* AI Spending Analyst & Budget Recommendations */}
       <AiInsightsCard
         selectedMonth={selectedMonth}
-        hasExpenses={monthlyExpenses.length > 0}
+        hasExpenses={outgoingExpenses.length > 0}
       />
 
       {/* Main Chart Visualization Card */}

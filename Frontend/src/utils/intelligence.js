@@ -10,6 +10,7 @@
 
 import { formatINR, paiseToRupees } from './currency';
 import { getDaysRemainingInMonth } from './dates';
+import { isOutgoingExpense } from './calculations';
 
 /**
  * 1. Financial Weather Calculation
@@ -290,7 +291,7 @@ export function calculateExpenseDetective({
   if (!Array.isArray(expenses) || !selectedMonth) return [];
 
   const currentMonthExpenses = expenses.filter(
-    (e) => e && typeof e.date === 'string' && e.date.startsWith(selectedMonth)
+    (e) => e && typeof e.date === 'string' && e.date.startsWith(selectedMonth) && isOutgoingExpense(e)
   );
 
   if (currentMonthExpenses.length === 0) return [];
