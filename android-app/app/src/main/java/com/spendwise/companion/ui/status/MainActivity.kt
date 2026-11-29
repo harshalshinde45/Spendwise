@@ -3,12 +3,18 @@ package com.spendwise.companion.ui.status
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.work.WorkManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.spendwise.companion.R
 import com.spendwise.companion.SpendWiseApp
 import com.spendwise.companion.data.api.ApiClient
 import com.spendwise.companion.data.model.ImportRequest
@@ -53,8 +59,11 @@ class MainActivity : AppCompatActivity() {
         fetchBackendSyncStatus()
     }
 
+    private var isUpdatingSwitch = false
+
     private fun setupUI() {
         binding.tvUserAccount.text = "Connected as ${prefs.userEmail ?: "SpendWise User"}"
+        binding.tvDeviceConnectionStatus.text = "Device Connected • ${Build.MODEL}"
 
         binding.rvTransactions.layoutManager = LinearLayoutManager(this)
         binding.rvTransactions.adapter = adapter
@@ -76,6 +85,72 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnEnablePermissionAction.setOnClickListener {
             startActivity(Intent(this, PermissionActivity::class.java))
+        }
+
+        // Optional: Open SpendWise Website only when user explicitly taps it
+        binding.btnOpenWebsite.setOnClickListener {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(prefs.websiteUrl))
+                startActivity(intent)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Unable to open website URL", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.switchTracking.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingSwitch) return@setOnCheckedChangeListener
+            val hasSmsPermission = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECEIVE_SMS
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (isChecked && !hasSmsPermission) {
+                isUpdatingSwitch = true
+                binding.switchTracking.isChecked = false
+                isUpdatingSwitch = false
+                startActivity(Intent(this, PermissionActivity::class.java))
+                return@setOnCheckedChangeListener
+            }
+
+            prefs.isSmsTrackingEnabled = isChecked
+            syncTrackingStateWithBackend(isChecked)
+            updateStatusCardUI(hasSmsPermission)
+        }
+
+        binding.btnDisconnectDevice.setOnClickListener {
+            showDisconnectConfirmation()
+        }
+    }
+
+    private fun showDisconnectConfirmation() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.disconnect_confirm_title))
+            .setMessage(getString(R.string.disconnect_confirm_message))
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Disconnect") { _, _ ->
+                performDisconnect()
+            }
+            .show()
+    }
+
+    private fun performDisconnect() {
+        val token = prefs.authToken
+        lifecycleScope.launch {
+            try {
+                if (!token.isNullOrBlank()) {
+                    val api = ApiClient.getApi(prefs.backendUrl)
+                    api.disconnectDevice("Bearer $token")
+                }
+            } catch (_: Exception) {
+                // Always clear local session and stop background sync even if offline
+            } finally {
+                WorkManager.getInstance(applicationContext).cancelAllWork()
+                prefs.clearSession()
+                val intent = Intent(this@MainActivity, LoginActivity::class.java)
+                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                startActivity(intent)
+                finish()
+            }
         }
     }
 
@@ -100,6 +175,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateStatusCardUI(hasSmsPermission: Boolean) {
+        isUpdatingSwitch = true
+        binding.switchTracking.isChecked = hasSmsPermission && prefs.isSmsTrackingEnabled
+        isUpdatingSwitch = false
+
         if (!hasSmsPermission) {
             binding.tvStatusBadge.text = "Permission Missing"
             binding.tvStatusBadge.setBackgroundColor(ContextCompat.getColor(this, com.spendwise.companion.R.color.status_amber_bg))

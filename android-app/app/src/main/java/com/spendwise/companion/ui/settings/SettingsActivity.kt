@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.work.WorkManager
 import com.spendwise.companion.SpendWiseApp
 import com.spendwise.companion.data.api.ApiClient
 import com.spendwise.companion.data.model.UpdateSettingsRequest
@@ -62,6 +63,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            WorkManager.getInstance(applicationContext).cancelAllWork()
             prefs.clearSession()
             val intent = Intent(this@SettingsActivity, LoginActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

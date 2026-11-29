@@ -22,17 +22,28 @@ object SmsFilter {
         "do not share", "security code", "auth code", "login code", "valid for", "is your code"
     )
 
-    // Immediate Exclusion: Marketing & Promotional Alerts
+    // Immediate Exclusion: Marketing, Loan Ads & Promotional Alerts
     private val PROMOTIONAL_KEYWORDS = listOf(
         "apply now", "pre-approved", "pre approved", "cashback of up to",
         "congratulations", "hurry", "discount", "limited period offer",
-        "click here to avail", "claim reward", "upgrade your card"
+        "click here to avail", "claim reward", "upgrade your card",
+        "personal loan", "home loan", "car loan", "instant loan",
+        "loan approved", "credit limit increase", "interest rate",
+        "complete your kyc", "update kyc", "emi reminder", "due date"
     )
 
-    // Immediate Exclusion: Failed or Incomplete Transactions
-    private val FAILED_KEYWORDS = listOf(
+    // Immediate Exclusion: Failed, Declined, or Pending Transactions
+    private val FAILED_OR_PENDING_KEYWORDS = listOf(
         "failed", "declined", "unsuccessful", "cancelled", "reversed",
-        "insufficient balance", "could not be processed", "inoperative"
+        "insufficient balance", "could not be processed", "inoperative",
+        "pending", "under process", "is being processed", "will be processed"
+    )
+
+    // Immediate Exclusion: Login & Security Alerts
+    private val SECURITY_ALERT_KEYWORDS = listOf(
+        "login alert", "logged in", "new login", "security alert",
+        "unusual activity", "password changed", "pin changed",
+        "mpin", "blocked your card", "unblock", "new device"
     )
 
     // Immediate Exclusion: Pure Balance & Account Inquiry Alerts
@@ -83,12 +94,17 @@ object SmsFilter {
             if (lower.contains(promoWord)) return false
         }
 
-        // 3. Mandatory exclusion check: Failed/Declined alerts
-        for (failedWord in FAILED_KEYWORDS) {
+        // 3. Mandatory exclusion check: Failed, Declined, or Pending alerts
+        for (failedWord in FAILED_OR_PENDING_KEYWORDS) {
             if (lower.contains(failedWord)) return false
         }
 
-        // 4. Mandatory exclusion check: Pure balance notifications without debit/credit action
+        // 4. Mandatory exclusion check: Login & Security alerts
+        for (secWord in SECURITY_ALERT_KEYWORDS) {
+            if (lower.contains(secWord)) return false
+        }
+
+        // 5. Mandatory exclusion check: Pure balance notifications without debit/credit action
         for (pattern in BALANCE_ONLY_PATTERNS) {
             if (pattern.matches(body.trim())) return false
         }

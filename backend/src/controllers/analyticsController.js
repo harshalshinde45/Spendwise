@@ -29,6 +29,7 @@ export async function getMonthlyAnalytics(req, res, next) {
           $match: {
             userId: userObjectId,
             date: { $gte: startDate, $lte: endDate },
+            transactionType: { $nin: ['refund', 'income'] },
           },
         },
         {

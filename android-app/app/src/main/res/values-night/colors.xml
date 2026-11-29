@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SpendWise Dark Mode Palette -->
+    <color name="spendwise_terracotta">#FF6B2C</color>
+    <color name="spendwise_terracotta_dark">#EA571D</color>
+    <color name="spendwise_terracotta_light">#2B1E18</color>
+
+    <color name="spendwise_forest">#F8F8F7</color>
+    <color name="spendwise_forest_light">#242622</color>
+
+    <color name="spendwise_bg">#121311</color>
+    <color name="spendwise_surface">#1C1D1A</color>
+    <color name="spendwise_border">#2E302B</color>
+
+    <color name="spendwise_text_primary">#F8F8F7</color>
+    <color name="spendwise_text_secondary">#A8ABA3</color>
+    <color name="spendwise_text_muted">#73766F</color>
+
+    <!-- Status & Semantic (Dark) -->
+    <color name="status_green">#4ADE80</color>
+    <color name="status_green_bg">#132A1C</color>
+    <color name="status_amber">#FBBF24</color>
+    <color name="status_amber_bg">#2D2310</color>
+    <color name="status_red">#F87171</color>
+    <color name="status_red_bg">#2E1515</color>
+
+    <color name="white">#FFFFFF</color>
+</resources>

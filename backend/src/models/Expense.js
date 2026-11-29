@@ -82,6 +82,19 @@ const expenseSchema = new mongoose.Schema(
       enum: ['expense', 'income', 'refund', 'cash_withdrawal'],
       default: 'expense',
     },
+    bank: {
+      type: String,
+      trim: true,
+      maxlength: 60,
+      default: null,
+    },
+    currency: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: 5,
+      default: 'INR',
+    },
     createdAt: {
       type: Date,
       default: Date.now,

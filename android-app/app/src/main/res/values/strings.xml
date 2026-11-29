@@ -48,6 +48,7 @@
     <string name="recent_transactions_header">Recently Detected</string>
     <string name="no_recent_transactions">No transactions detected yet. New bank and UPI SMS messages will appear here once processed.</string>
     <string name="btn_sync_now">Sync Now</string>
+    <string name="btn_open_website">Open SpendWise Website</string>
     <string name="btn_settings">Settings</string>
 
     <!-- Settings -->

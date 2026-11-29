@@ -44,6 +44,10 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString(KEY_BACKEND_URL, DEFAULT_BACKEND_URL) ?: DEFAULT_BACKEND_URL
         set(value) = prefs.edit().putString(KEY_BACKEND_URL, value).apply()
 
+    var websiteUrl: String
+        get() = prefs.getString(KEY_WEBSITE_URL, DEFAULT_WEBSITE_URL) ?: DEFAULT_WEBSITE_URL
+        set(value) = prefs.edit().putString(KEY_WEBSITE_URL, value).apply()
+
     var deviceId: String
         get() {
             var id = prefs.getString(KEY_DEVICE_ID, null)
@@ -72,10 +76,12 @@ class PreferencesManager(context: Context) {
     fun clearSession() {
         val currentDeviceId = deviceId
         val currentBackend = backendUrl
+        val currentWebsite = websiteUrl
         prefs.edit().clear().apply()
-        // Retain device id and server url
+        // Retain device id and server/website urls
         deviceId = currentDeviceId
         backendUrl = currentBackend
+        websiteUrl = currentWebsite
     }
 
     // Save recent transactions locally for the UI (capped at 20)
@@ -131,6 +137,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_USER_EMAIL = "user_email"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_BACKEND_URL = "backend_url"
+        private const val KEY_WEBSITE_URL = "website_url"
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_TRACKING_ENABLED = "tracking_enabled"
         private const val KEY_LAST_SYNC = "last_sync_timestamp"
@@ -138,7 +145,8 @@ class PreferencesManager(context: Context) {
         private const val KEY_RECENT_TXNS = "recent_txns_json"
         private const val KEY_PENDING_TXNS = "pending_txns_json"
 
-        // Default to local emulator port mapping or production Render
+        // Default to local emulator port mapping or production HTTPS endpoint
         const val DEFAULT_BACKEND_URL = "http://10.0.2.2:5001/api"
+        const val DEFAULT_WEBSITE_URL = "http://10.0.2.2:5173"
     }
 }

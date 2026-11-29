@@ -202,4 +202,50 @@ describe('Android Mobile Companion Integration & Deduplication (Phase 4)', () =>
     const expenseCount = await Expense.countDocuments({ userId: mockUser.id });
     assert.strictEqual(expenseCount, 2, 'Existing expenses must never be deleted on disconnect');
   });
+
+  it('accepts rupees amount + ISO transactionDate + bank/currency and excludes refunds/income from spending analytics', async () => {
+    const res = await request(app)
+      .post('/api/mobile/transactions/import')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        deviceId: 'device_refund_test',
+        deviceName: 'Pixel 8',
+        transactions: [
+          {
+            amount: 350,
+            type: 'refund',
+            category: 'Food',
+            merchant: 'Zomato',
+            paymentMethod: 'UPI',
+            bank: 'HDFC Bank',
+            currency: 'INR',
+            transactionReference: 'RF_TEST_9991',
+            transactionDate: '2026-11-29T10:30:00',
+          },
+          {
+            amount: 5000,
+            type: 'income',
+            category: 'Other',
+            merchant: 'Salary Credit',
+            paymentMethod: 'NET_BANKING',
+            bank: 'SBI',
+            currency: 'INR',
+            transactionReference: 'INC_TEST_9992',
+            transactionDate: '2026-11-29T11:00:00',
+          },
+        ],
+      });
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.imported, 2);
+
+    const analyticsRes = await request(app)
+      .get('/api/analytics/monthly/2026-11')
+      .set('Authorization', `Bearer ${authToken}`);
+
+    assert.strictEqual(analyticsRes.statusCode, 200);
+    // Previously imported expenses in 2026-11: 18000 + 8000 = 26000 paise.
+    // Refund (35000) and income (500000) MUST NOT inflate totalSpentPaise!
+    assert.strictEqual(analyticsRes.body.totalSpentPaise, 26000);
+  });
 });

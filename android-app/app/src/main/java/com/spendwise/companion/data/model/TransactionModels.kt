@@ -12,6 +12,8 @@ data class ParsedTransaction(
     @SerializedName("category") val category: String = "Other",
     @SerializedName("merchant") val merchant: String,
     @SerializedName("paymentMethod") val paymentMethod: String = "OTHER",
+    @SerializedName("bank") val bank: String? = null,
+    @SerializedName("currency") val currency: String = "INR",
     @SerializedName("transactionReference") val transactionReference: String? = null,
     @SerializedName("fingerprint") val fingerprint: String,
     @SerializedName("rawSender") val rawSender: String,

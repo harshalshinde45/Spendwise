@@ -87,8 +87,9 @@ object TransactionParser {
         val dateString = formatDateString(smsReceivedTimestampMs)
         val isoTimestamp = formatIsoTimestamp(smsReceivedTimestampMs)
 
-        // 8. Initial Category Suggestion
+        // 8. Initial Category Suggestion & Bank/Provider Identification
         val category = guessCategory(merchant)
+        val bank = resolveBankName(sender, body)
 
         // 9. Generate Deterministic Fingerprint
         val fingerprint = FingerprintGenerator.generate(
@@ -106,12 +107,39 @@ object TransactionParser {
             category = category,
             merchant = merchant,
             paymentMethod = paymentMethod,
+            bank = bank,
+            currency = "INR",
             transactionReference = transactionReference,
             fingerprint = fingerprint,
             rawSender = sender.trim().uppercase(),
             date = dateString,
             timestamp = isoTimestamp
         )
+    }
+
+    private fun resolveBankName(sender: String, body: String): String {
+        val combined = "${sender.uppercase()} ${body.uppercase()}"
+        return when {
+            combined.contains("HDFC") -> "HDFC Bank"
+            combined.contains("ICICI") -> "ICICI Bank"
+            combined.contains("SBI") -> "SBI"
+            combined.contains("AXIS") -> "Axis Bank"
+            combined.contains("KOTAK") -> "Kotak Bank"
+            combined.contains("PNB") || combined.contains("PUNJAB") -> "PNB"
+            combined.contains("INDUS") -> "IndusInd Bank"
+            combined.contains("YESB") || combined.contains("YES BANK") -> "Yes Bank"
+            combined.contains("UNION") -> "Union Bank"
+            combined.contains("IDFC") -> "IDFC First Bank"
+            combined.contains("CANARA") || combined.contains("CANBNK") -> "Canara Bank"
+            combined.contains("FEDBNK") || combined.contains("FEDERAL") -> "Federal Bank"
+            combined.contains("PAYTM") -> "Paytm"
+            combined.contains("GPAY") -> "Google Pay"
+            combined.contains("PHONEPE") -> "PhonePe"
+            combined.contains("CRED") -> "CRED"
+            combined.contains("AMZNPY") -> "Amazon Pay"
+            combined.contains("BHIM") -> "BHIM UPI"
+            else -> sender.trim().uppercase().replace(Regex("^[A-Z]{2}-"), "").ifBlank { "Bank" }
+        }
     }
 
     private fun isValidMerchantCandidate(name: String): Boolean {

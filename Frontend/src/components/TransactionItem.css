@@ -100,6 +100,10 @@
   border-radius: var(--radius-xs);
 }
 
+.trans-amount.is-credit {
+  color: var(--status-success, #16a34a);
+}
+
 .trans-meta-line {
   font-family: var(--font-family-body);
   display: flex;

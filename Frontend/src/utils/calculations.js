@@ -14,13 +14,24 @@ export function getExpensesForMonth(expenses = [], monthKey) {
 }
 
 /**
+ * Returns true if the transaction represents outgoing spending (excludes refunds and incoming credits).
+ * @param {Object} exp
+ * @returns {boolean}
+ */
+export function isOutgoingExpense(exp) {
+  if (!exp) return false;
+  return exp.transactionType !== 'refund' && exp.transactionType !== 'income';
+}
+
+/**
  * Calculate total spending in paise for a specific month.
+ * Excludes refunds and incoming credits so they are never counted as additional expenses.
  * @param {Array<Object>} expenses 
  * @param {string} monthKey 
  * @returns {number} Total in paise
  */
 export function calculateMonthlyTotal(expenses = [], monthKey) {
-  const monthExpenses = getExpensesForMonth(expenses, monthKey);
+  const monthExpenses = getExpensesForMonth(expenses, monthKey).filter(isOutgoingExpense);
   return monthExpenses.reduce((sum, exp) => sum + (Number(exp.amountPaise) || 0), 0);
 }
 
@@ -31,7 +42,7 @@ export function calculateMonthlyTotal(expenses = [], monthKey) {
  * @returns {Array<{ id: string, name: string, color: string, bgColor: string, iconName: string, totalPaise: number, percentage: number, count: number }>}
  */
 export function calculateCategoryTotals(expenses = [], monthKey) {
-  const monthExpenses = getExpensesForMonth(expenses, monthKey);
+  const monthExpenses = getExpensesForMonth(expenses, monthKey).filter(isOutgoingExpense);
   const totalMonthPaise = monthExpenses.reduce((sum, exp) => sum + (Number(exp.amountPaise) || 0), 0);
 
   // Group by category name

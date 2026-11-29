@@ -504,3 +504,21 @@ describe('Smart Budget Alerts Calculation & Boundary Conditions', () => {
     expect(alert.tips.some((tip) => tip.includes('Dining Out') && tip.includes('%'))).toBe(true);
   });
 });
+
+describe('SMS Refund & Income Calculation Safety', () => {
+  it('excludes refunds and incoming credits from monthly spending totals and category breakdowns', () => {
+    const sample = [
+      { id: '1', date: '2026-11-10', category: 'Food', amountPaise: 25000, source: 'sms', transactionType: 'expense' },
+      { id: '2', date: '2026-11-11', category: 'Food', amountPaise: 10000, source: 'manual' },
+      { id: '3', date: '2026-11-12', category: 'Food', amountPaise: 15000, source: 'sms', transactionType: 'refund' },
+      { id: '4', date: '2026-11-13', category: 'Other', amountPaise: 500000, source: 'sms', transactionType: 'income' },
+      { id: '5', date: '2026-11-14', category: 'Other', amountPaise: 200000, source: 'sms', transactionType: 'cash_withdrawal' },
+    ];
+
+    expect(calculateMonthlyTotal(sample, '2026-11')).toBe(235000);
+    const categories = calculateCategoryTotals(sample, '2026-11');
+    const food = categories.find((c) => c.name === 'Food');
+    expect(food.totalPaise).toBe(35000);
+    expect(food.count).toBe(2);
+  });
+});

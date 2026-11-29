@@ -51,7 +51,14 @@ export async function importTransactions(req, res, next) {
         continue;
       }
 
-      const amountPaise = Number(txn.amountPaise);
+      // Accept integer amountPaise or numeric rupees amount
+      let amountPaise = Number(txn.amountPaise);
+      if (!Number.isFinite(amountPaise) && txn.amount !== undefined) {
+        const rupees = Number(txn.amount);
+        if (Number.isFinite(rupees)) {
+          amountPaise = Math.round(rupees * 100);
+        }
+      }
       if (
         !Number.isInteger(amountPaise) ||
         amountPaise <= 0 ||
@@ -61,7 +68,11 @@ export async function importTransactions(req, res, next) {
         continue;
       }
 
-      const dateStr = typeof txn.date === 'string' ? txn.date.trim() : '';
+      // Accept YYYY-MM-DD date or ISO transactionDate
+      let dateStr = typeof txn.date === 'string' ? txn.date.trim() : '';
+      if (!dateStr && typeof txn.transactionDate === 'string') {
+        dateStr = txn.transactionDate.trim().slice(0, 10);
+      }
       if (!isValidCalendarDate(dateStr)) {
         failedCount++;
         continue;
@@ -125,6 +136,8 @@ export async function importTransactions(req, res, next) {
         transactionType: ['expense', 'income', 'refund', 'cash_withdrawal'].includes(txn.type)
           ? txn.type
           : 'expense',
+        bank: txn.bank ? String(txn.bank).trim().slice(0, 60) : null,
+        currency: txn.currency ? String(txn.currency).trim().toUpperCase().slice(0, 5) : 'INR',
       });
 
       const saved = await newExpense.save();

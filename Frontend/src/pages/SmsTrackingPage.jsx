@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import './SmsTrackingPage.css';
 
-export function SmsTrackingPage() {
+export function SmsTrackingPage({ embedded = false }) {
   const [syncData, setSyncData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -66,11 +66,17 @@ export function SmsTrackingPage() {
   const recentImports = syncData?.recentImports || [];
 
   return (
-    <div className="sms-tracking-page">
+    <div className={`sms-tracking-page ${embedded ? 'is-embedded' : ''}`}>
       {/* Header */}
       <div className="sms-tracking-header">
         <div>
-          <h1 className="sms-tracking-title">SMS Auto Tracking</h1>
+          {embedded ? (
+            <h2 id="sms-auto-tracking-heading" className="section-title">
+              SMS Auto Tracking
+            </h2>
+          ) : (
+            <h1 className="sms-tracking-title">SMS Auto Tracking</h1>
+          )}
           <p className="sms-tracking-subtitle">
             Hands-free bank and UPI transaction courier powered by the SpendWise Android companion.
           </p>

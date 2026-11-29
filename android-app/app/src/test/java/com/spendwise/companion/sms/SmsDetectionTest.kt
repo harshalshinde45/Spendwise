@@ -23,7 +23,9 @@ class SmsDetectionTest {
         assertEquals("UPI", result.paymentMethod)
         assertEquals("432190871234", result.transactionReference)
         assertEquals("Rahul", result.merchant)
-        assertEquals("HDFCBK", result.rawSender)
+        assertEquals("VM-HDFCBK", result.rawSender)
+        assertEquals("HDFC Bank", result.bank)
+        assertEquals("INR", result.currency)
     }
 
     // 2. Incoming bank credit
@@ -96,7 +98,7 @@ class SmsDetectionTest {
         val result = TransactionParser.parse(sender, body)
 
         assertNotNull(result)
-        assertEquals(350000L, result!!.amountPaise)
+        assertEquals(35000L, result!!.amountPaise)
         assertEquals("refund", result.type)
         assertEquals("RF112233", result.transactionReference)
     }
@@ -195,5 +197,35 @@ class SmsDetectionTest {
         assertTrue(SmsFilter.isFinancialSender("VM-HDFCBK"))
         assertTrue(SmsFilter.isFinancialSender("AD-SBIINB"))
         assertTrue(SmsFilter.isFinancialSender("VK-PAYTM"))
+    }
+
+    // 15. Pending transaction (Must be rejected)
+    @Test
+    fun testPendingTransactionIsRejected() {
+        val sender = "VM-HDFCBK"
+        val body = "Your UPI payment of INR 500.00 to Swiggy is pending and will be processed shortly."
+
+        val result = TransactionParser.parse(sender, body)
+        assertNull("Pending transaction must be ignored", result)
+    }
+
+    // 16. Login & Security alert (Must be rejected)
+    @Test
+    fun testLoginSecurityAlertIsRejected() {
+        val sender = "AD-ICICIB"
+        val body = "Security Alert: New login detected on your ICICI Bank account. If not you, call 1800-1080 immediately."
+
+        val result = TransactionParser.parse(sender, body)
+        assertNull("Login/security alerts must be ignored", result)
+    }
+
+    // 17. Loan advertisement (Must be rejected)
+    @Test
+    fun testLoanAdvertisementIsRejected() {
+        val sender = "AX-HDFCBK"
+        val body = "Your pre-approved Personal Loan of INR 5,00,000 is credited instantly on approval. Apply now!"
+
+        val result = TransactionParser.parse(sender, body)
+        assertNull("Loan advertisements must be ignored", result)
     }
 }

@@ -23,6 +23,8 @@ export function TransactionItem({ expense }) {
   };
 
   const displayName = expense.description?.trim() || expense.category;
+  const isCreditOrRefund =
+    expense.transactionType === 'refund' || expense.transactionType === 'income';
 
   return (
     <div className="transaction-row">
@@ -73,7 +75,9 @@ export function TransactionItem({ expense }) {
 
       {/* Amount & Actions */}
       <div className="trans-right">
-        <div className="trans-amount">{formatINR(expense.amountPaise)}</div>
+        <div className={`trans-amount ${isCreditOrRefund ? 'is-credit' : ''}`}>
+          {isCreditOrRefund ? `+${formatINR(expense.amountPaise)}` : formatINR(expense.amountPaise)}
+        </div>
 
         <div className="trans-actions">
           <button

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useExpense } from '../context/ExpenseContext';
 import { useAuth } from '../context/AuthContext';
 import { PageHeader } from '../components/PageHeader';
+import { SmsTrackingPage } from './SmsTrackingPage';
 import { formatMonthReadable, getPreviousMonthKey, getNextMonthKey } from '../utils/dates';
 import { formatINR, paiseToInputValue } from '../utils/currency';
 import { validateBudget } from '../utils/validation';
@@ -372,6 +373,11 @@ export function SettingsPage() {
               <span>Clear All Expense Data</span>
             </button>
           </div>
+        </section>
+
+        {/* SMS Auto Tracking Companion Section */}
+        <section className="card settings-section-card" aria-labelledby="sms-auto-tracking-heading">
+          <SmsTrackingPage embedded />
         </section>
 
         {/* D. About SpendWise */}
