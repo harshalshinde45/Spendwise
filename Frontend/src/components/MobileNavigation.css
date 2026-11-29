@@ -65,20 +65,20 @@
 }
 
 .mobile-profile-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  background-color: var(--text-primary);
-  color: var(--text-inverse);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #D68E3F 0%, #BB7125 55%, #4B3317 100%);
+  color: #FFFFFF;
   font-family: var(--font-family-display);
   font-size: 12px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: none;
+  border: 1px solid rgba(187, 113, 37, 0.35);
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 3px 10px rgba(187, 113, 37, 0.32);
   transition: transform 0.15s ease;
 }
 

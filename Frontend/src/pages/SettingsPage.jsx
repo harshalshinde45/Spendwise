@@ -8,15 +8,12 @@ import { formatMonthReadable, getPreviousMonthKey, getNextMonthKey } from '../ut
 import { formatINR, paiseToInputValue } from '../utils/currency';
 import { validateBudget } from '../utils/validation';
 import {
-  Sun,
-  Moon,
   Wallet,
   ShieldCheck,
   Trash2,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
-  Check,
   Info,
   Database,
   UploadCloud,
@@ -44,8 +41,6 @@ export function SettingsPage() {
     };
   }, []);
   const {
-    theme,
-    setTheme,
     selectedMonth,
     setSelectedMonth,
     currentBudgetPaise,
@@ -164,72 +159,6 @@ export function SettingsPage() {
             </div>
           </section>
         )}
-
-        {/* A. General Preferences */}
-        <section className="card settings-section-card" aria-labelledby="general-pref-heading">
-          <div className="section-card-header">
-            <h2 id="general-pref-heading" className="section-title">
-              General Preferences
-            </h2>
-            <p className="section-description">
-              Customize the appearance of SpendWise. Your preference is saved locally.
-            </p>
-          </div>
-
-          <div className="theme-options-grid" role="radiogroup" aria-label="Theme Selection">
-            {/* Light Mode Option */}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={theme === 'light'}
-              className={`theme-option-card ${theme === 'light' ? 'selected' : ''}`}
-              onClick={() => setTheme('light')}
-            >
-              <div className="theme-option-top">
-                <div className="theme-icon-box light-icon">
-                  <Sun size={20} />
-                </div>
-                {theme === 'light' && (
-                  <span className="theme-active-indicator" aria-label="Active theme">
-                    <Check size={14} /> Active
-                  </span>
-                )}
-              </div>
-              <div className="theme-option-info">
-                <span className="theme-name">Light Mode</span>
-                <span className="theme-desc">
-                  Clean warm-neutral surfaces for bright environments.
-                </span>
-              </div>
-            </button>
-
-            {/* Dark Mode Option */}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={theme === 'dark'}
-              className={`theme-option-card ${theme === 'dark' ? 'selected' : ''}`}
-              onClick={() => setTheme('dark')}
-            >
-              <div className="theme-option-top">
-                <div className="theme-icon-box dark-icon">
-                  <Moon size={20} />
-                </div>
-                {theme === 'dark' && (
-                  <span className="theme-active-indicator" aria-label="Active theme">
-                    <Check size={14} /> Active
-                  </span>
-                )}
-              </div>
-              <div className="theme-option-info">
-                <span className="theme-name">Dark Mode</span>
-                <span className="theme-desc">
-                  Muted dark charcoal surfaces for reduced eye strain in low light.
-                </span>
-              </div>
-            </button>
-          </div>
-        </section>
 
         {/* B. Budget Preferences */}
         <section className="card settings-section-card" aria-labelledby="budget-pref-heading">

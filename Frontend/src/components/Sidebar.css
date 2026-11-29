@@ -245,69 +245,100 @@
 .sidebar-user-section {
   display: flex;
   align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-2-5) var(--space-2);
+  gap: 11px;
+  padding: 10px 12px;
   margin-top: auto;
   margin-bottom: var(--space-3);
-  background-color: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--sidebar-border);
-  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0%, rgba(187, 113, 37, 0.06) 100%);
+  border: 1px solid rgba(187, 113, 37, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.sidebar-user-section:hover {
+  border-color: rgba(214, 142, 63, 0.5);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(187, 113, 37, 0.12) 100%);
 }
 
 .sidebar-user-section.collapsed {
   justify-content: center;
-  padding: var(--space-2) 0;
+  padding: 10px 6px;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 8px;
 }
 
 .user-avatar-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  background-color: var(--accent-primary);
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #D68E3F 0%, #BB7125 55%, #4B3317 100%);
   color: #FFFFFF;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
+  font-family: var(--font-family-display);
+  font-size: 13px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   letter-spacing: 0.04em;
+  box-shadow: 0 3px 10px rgba(187, 113, 37, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.user-avatar-badge::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #45C48D;
+  border: 2px solid #051230;
 }
 
 .user-info-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   overflow: hidden;
   flex: 1;
 }
 
 .user-display-name {
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  color: var(--sidebar-text);
+  font-family: var(--font-family-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #F7F4EE;
+  text-transform: capitalize;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.2;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .user-email-text {
+  font-family: var(--font-family-body);
   font-size: 11px;
-  color: var(--sidebar-text-muted);
+  color: #8E9BB8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .sidebar-logout-btn {
-  background: none;
-  border: none;
-  padding: 6px;
-  color: var(--sidebar-text-muted);
-  border-radius: var(--radius-sm);
+  width: 30px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0;
+  color: var(--sidebar-text-secondary);
+  border-radius: 8px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -317,8 +348,9 @@
 }
 
 .sidebar-logout-btn:hover {
-  color: var(--status-danger);
-  background-color: rgba(181, 63, 63, 0.15);
+  color: #F48C8A;
+  background-color: rgba(200, 62, 59, 0.18);
+  border-color: rgba(200, 62, 59, 0.35);
 }
 
 @media (max-width: 900px) {
