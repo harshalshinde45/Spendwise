@@ -8,6 +8,7 @@ import {
   validateBudgetInput,
 } from '../src/utils/validation.js';
 import { requireDatabase, isDbConnected } from '../src/config/database.js';
+import { validateMongoUri } from '../src/config/env.js';
 import { getExpenses } from '../src/controllers/expenseController.js';
 import { getBudgetByMonth } from '../src/controllers/budgetController.js';
 
@@ -143,5 +144,14 @@ describe('Database Guards & Controller Error Responses', () => {
     await updateGoal(req, res, () => {});
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body.error, 'Validation Error');
+  });
+
+  it('validates MONGODB_URI presence, scheme, and placeholder rejection', () => {
+    assert.strictEqual(validateMongoUri('').valid, false);
+    assert.strictEqual(validateMongoUri('your_mongodb_connection_string').valid, false);
+    assert.strictEqual(validateMongoUri('mongodb+srv://<username>:<password>@cluster.mongodb.net/spendwise').valid, false);
+    assert.strictEqual(validateMongoUri('https://not-mongo.example.com').valid, false);
+    assert.strictEqual(validateMongoUri('mongodb://127.0.0.1:27017/spendwise').valid, true);
+    assert.strictEqual(validateMongoUri('mongodb+srv://user:pass@cluster.mongodb.net/spendwise').valid, true);
   });
 });

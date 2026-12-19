@@ -1,14 +1,17 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
-// Determine backend directory reliably
+// Determine backend/.env path reliably regardless of current working directory
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const backendEnvPath = path.resolve(__dirname, '../../.env');
 
-// Load environment variables immediately before any other module imports
-dotenv.config({ path: backendEnvPath });
+if (fs.existsSync(backendEnvPath)) {
+  dotenv.config({ path: backendEnvPath });
+}
+// Also load any fallback .env in CWD without overriding already-set variables
 dotenv.config();
 
 const NODE_ENV = process.env.NODE_ENV || 'development';
@@ -35,17 +38,59 @@ if (!jwtSecret) {
 }
 
 /**
- * Sanitizes MongoDB URI for safe logging (redacts username and password)
+ * Validates that a MongoDB URI is present, non-placeholder, and uses a valid mongodb scheme.
+ * @param {string} uri
+ * @returns {{ valid: boolean, reason?: string }}
+ */
+export function validateMongoUri(uri) {
+  if (!uri || typeof uri !== 'string' || !uri.trim()) {
+    return { valid: false, reason: 'MONGODB_URI is not set.' };
+  }
+  const trimmed = uri.trim();
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.includes('your_mongodb_connection_string') ||
+    lower.includes('<username>') ||
+    lower.includes('<password>') ||
+    lower.includes('<cluster>')
+  ) {
+    return { valid: false, reason: 'MONGODB_URI contains an unreplaced placeholder value.' };
+  }
+  if (!/^mongodb(\+srv)?:\/\/.+/i.test(trimmed)) {
+    return { valid: false, reason: 'MONGODB_URI must start with mongodb:// or mongodb+srv://.' };
+  }
+  return { valid: true };
+}
+
+/**
+ * Sanitizes MongoDB URI for safe logging (redacts password).
  * @param {string} uri
  * @returns {string} Redacted URI
  */
 export function getSanitizedMongoUri(uri) {
   if (!uri) return '[not configured]';
-  return uri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:*****@');
+  return uri.replace(/\/\/([^:@]+):([^@]+)@/, '//$1:*****@');
+}
+
+// Standardize on uppercase MONGODB_URI; warn clearly if legacy lowercase mongodb_uri was set
+const mongoUri = (process.env.MONGODB_URI || '').trim();
+if (!mongoUri && process.env.mongodb_uri && NODE_ENV !== 'test') {
+  console.warn(
+    '[SpendWise Config Warning]: Found lowercase "mongodb_uri" in environment, but SpendWise requires uppercase "MONGODB_URI". Please rename it to MONGODB_URI.'
+  );
+}
+
+if (isProduction) {
+  const mongoCheck = validateMongoUri(mongoUri);
+  if (!mongoCheck.valid) {
+    console.error(`[SpendWise FATAL ERROR]: Invalid MongoDB configuration in production — ${mongoCheck.reason}`);
+    console.error('Halting server startup. Please set a valid MONGODB_URI environment variable.');
+    process.exit(1);
+  }
 }
 
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
 const isGeminiConfigured = Boolean(GEMINI_API_KEY.length > 0);
 
 if (!isGeminiConfigured && NODE_ENV !== 'test') {
@@ -56,7 +101,8 @@ export const env = {
   PORT: parseInt(process.env.PORT, 10) || 5001,
   NODE_ENV,
   isProduction,
-  MONGODB_URI: (process.env.MONGODB_URI || '').trim(),
+  BACKEND_ENV_PATH: backendEnvPath,
+  MONGODB_URI: mongoUri,
   JWT_SECRET: jwtSecret,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   CLIENT_ORIGIN: process.env.CLIENT_ORIGIN || '',
