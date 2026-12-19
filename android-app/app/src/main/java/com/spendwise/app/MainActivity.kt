@@ -210,12 +210,10 @@ fun SpendWiseRoot(
         if (!authState.isLoggedIn) {
             AuthScreen(
                 authState = authState,
-                currentBackendUrl = settings.backendUrl,
                 onLogin = vm::login,
                 onRegister = vm::register,
                 onRequestReset = vm::requestPasswordReset,
                 onConfirmReset = vm::confirmPasswordReset,
-                onSaveBackendUrl = vm::updateBackendUrl,
                 onClearMessages = vm::clearAuthMessages
             )
             return@SpendWiseTheme

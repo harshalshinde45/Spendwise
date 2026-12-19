@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,21 +48,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.spendwise.app.ui.AuthUiState
-import com.spendwise.app.ui.theme.DeepIndigo
-import com.spendwise.app.ui.theme.RawSienna
-import com.spendwise.app.ui.theme.VandykeBrown
+import com.spendwise.app.ui.theme.ForestAccent
+import com.spendwise.app.ui.theme.ForestDeep
+import com.spendwise.app.ui.theme.ForestMid
 
 private enum class AuthMode { LOGIN, REGISTER, FORGOT }
 
 @Composable
 fun AuthScreen(
     authState: AuthUiState,
-    currentBackendUrl: String,
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String) -> Unit,
     onRequestReset: (String) -> Unit,
     onConfirmReset: (String, String, String) -> Unit,
-    onSaveBackendUrl: (String) -> Unit,
     onClearMessages: () -> Unit
 ) {
     var mode by remember { mutableStateOf(AuthMode.LOGIN) }
@@ -72,8 +69,6 @@ fun AuthScreen(
     var password by remember { mutableStateOf("") }
     var resetCode by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
-    var showServerField by remember { mutableStateOf(false) }
-    var serverUrl by remember(currentBackendUrl) { mutableStateOf(currentBackendUrl) }
 
     Column(
         modifier = Modifier
@@ -83,14 +78,14 @@ fun AuthScreen(
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
-        // Executive Brand Header
+        // Botanical Wealth Brand Header
         Box(
             modifier = Modifier
                 .size(64.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(listOf(DeepIndigo, VandykeBrown, RawSienna))),
+                .background(Brush.linearGradient(listOf(ForestDeep, ForestMid, ForestAccent))),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -108,7 +103,7 @@ fun AuthScreen(
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Offline-First Personal Finance Assistant",
+            text = "Personal Financial Intelligence",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -138,7 +133,7 @@ fun AuthScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -180,7 +175,7 @@ fun AuthScreen(
                             )
                             if (!authState.devResetCode.isNullOrBlank()) {
                                 Text(
-                                    text = "Dev Reset Code: ${authState.devResetCode}",
+                                    text = "Reset Code: ${authState.devResetCode}",
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.bodyMedium
@@ -215,7 +210,7 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password") },
+                        label = { Text(if (mode == AuthMode.REGISTER) "Password (min 8 chars)" else "Password") },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -244,31 +239,31 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = newPassword,
                         onValueChange = { newPassword = it },
-                        label = { Text("New Password (min 6 chars)") },
+                        label = { Text("New Password (min 8 chars)") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Button(
                         onClick = { onConfirmReset(email, resetCode, newPassword) },
-                        enabled = !authState.isLoading && resetCode.isNotBlank() && newPassword.length >= 6,
+                        enabled = !authState.isLoading && resetCode.isNotBlank() && newPassword.length >= 8,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text("Update Password")
                     }
                 } else {
+                    val passwordValid = if (mode == AuthMode.REGISTER) password.length >= 8 else password.length >= 6
                     Button(
                         onClick = {
-                            if (showServerField) onSaveBackendUrl(serverUrl)
                             if (mode == AuthMode.LOGIN) onLogin(email, password)
                             else onRegister(name, email, password)
                         },
-                        enabled = !authState.isLoading && email.isNotBlank() && password.length >= 6 &&
+                        enabled = !authState.isLoading && email.isNotBlank() && passwordValid &&
                             (mode != AuthMode.REGISTER || name.trim().length >= 2),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
+                            .height(50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         if (authState.isLoading) {
@@ -285,33 +280,13 @@ fun AuthScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     TextButton(onClick = {
                         mode = if (mode == AuthMode.FORGOT) AuthMode.LOGIN else AuthMode.FORGOT
                         onClearMessages()
                     }) {
                         Text(if (mode == AuthMode.FORGOT) "Back to Sign In" else "Forgot Password?")
-                    }
-
-                    TextButton(onClick = { showServerField = !showServerField }) {
-                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Text("Server URL")
-                    }
-                }
-
-                if (showServerField) {
-                    OutlinedTextField(
-                        value = serverUrl,
-                        onValueChange = { serverUrl = it },
-                        label = { Text("Backend API URL") },
-                        supportingText = { Text("Default: https://spendwise-uope.onrender.com/api") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    TextButton(onClick = { onSaveBackendUrl(serverUrl) }) {
-                        Text("Save Endpoint")
                     }
                 }
             }
