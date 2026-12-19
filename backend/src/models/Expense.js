@@ -95,6 +95,16 @@ const expenseSchema = new mongoose.Schema(
       maxlength: 5,
       default: 'INR',
     },
+    clientId: {
+      type: String,
+      trim: true,
+      maxlength: 128,
+      default: null,
+    },
+    clientUpdatedAt: {
+      type: Date,
+      default: null,
+    },
     createdAt: {
       type: Date,
       default: Date.now,
@@ -144,6 +154,13 @@ expenseSchema.index(
   {
     unique: true,
     partialFilterExpression: { fingerprint: { $type: 'string' } },
+  }
+);
+expenseSchema.index(
+  { userId: 1, clientId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { clientId: { $type: 'string' } },
   }
 );
 

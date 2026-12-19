@@ -355,3 +355,107 @@ Required JSON shape:
     next(err);
   }
 }
+
+/**
+ * POST /api/ai/assistant
+ * Conversational AI Financial Assistant for the native Android app.
+ * Uses strictly verified server-side financial aggregates for the authenticated user.
+ * Never performs financial calculations inside AI or allows AI to mutate DB / initiate payments.
+ */
+export async function askFinancialAssistant(req, res, next) {
+  try {
+    if (!isAIAvailable()) {
+      return res.status(503).json({
+        error: 'Service Unavailable',
+        code: 'AI_NOT_CONFIGURED',
+        message:
+          'Google Gemini is not configured on the server. Basic offline tracking and local insights remain available.',
+      });
+    }
+
+    const rawQuestion = req.body?.question;
+    if (typeof rawQuestion !== 'string' || !rawQuestion.trim()) {
+      return res.status(400).json({
+        error: 'Validation Error',
+        message: 'Please provide a question for the financial assistant.',
+      });
+    }
+    if (rawQuestion.length > 600) {
+      return res.status(400).json({
+        error: 'Validation Error',
+        message: 'Question cannot exceed 600 characters.',
+      });
+    }
+
+    const cleanQuestion = sanitizePrompt(rawQuestion);
+    const now = new Date();
+    const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const month =
+      typeof req.body?.month === 'string' && isValidMonthKey(req.body.month.trim())
+        ? req.body.month.trim()
+        : defaultMonth;
+
+    const userId = req.user.id;
+    const userObjectId = new mongoose.Types.ObjectId(userId);
+    const startDate = `${month}-01`;
+    const endDate = `${month}-31`;
+
+    const [expenses, budgetDoc] = await Promise.all([
+      Expense.find({ userId: userObjectId, date: { $gte: startDate, $lte: endDate } })
+        .select('amountPaise category transactionType date')
+        .lean(),
+      MonthlyBudget.findOne({ userId, month }).lean(),
+    ]);
+
+    let totalExpensePaise = 0;
+    let totalIncomePaise = 0;
+    const catTotals = {};
+    for (const exp of expenses) {
+      if (exp.transactionType === 'income') {
+        totalIncomePaise += exp.amountPaise || 0;
+      } else if (exp.transactionType !== 'refund') {
+        totalExpensePaise += exp.amountPaise || 0;
+        const c = exp.category || 'Other';
+        catTotals[c] = (catTotals[c] || 0) + (exp.amountPaise || 0);
+      }
+    }
+
+    const budgetPaise = budgetDoc ? budgetDoc.amountPaise : 0;
+    const remainingPaise = budgetPaise > 0 ? budgetPaise - totalExpensePaise : null;
+
+    const facts = JSON.stringify({
+      month,
+      currency: 'INR',
+      totalExpensesINR: Number((totalExpensePaise / 100).toFixed(2)),
+      totalIncomeINR: Number((totalIncomePaise / 100).toFixed(2)),
+      monthlyBudgetINR: budgetPaise > 0 ? Number((budgetPaise / 100).toFixed(2)) : null,
+      remainingBudgetINR: remainingPaise !== null ? Number((remainingPaise / 100).toFixed(2)) : null,
+      categoryBreakdownINR: Object.fromEntries(
+        Object.entries(catTotals).map(([k, v]) => [k, Number((v / 100).toFixed(2))])
+      ),
+    });
+
+    const aiResult = await generateContent({
+      prompt: `Verified Financial Snapshot (INR):\n${facts}\n\nUser Question: ${cleanQuestion}`,
+      systemInstruction:
+        'You are SpendWise AI, a practical Indian personal finance assistant. Answer concisely (3-6 sentences or short bullet points) using ONLY the verified INR numbers provided. Never invent figures, never claim to transfer money or pay bills, and suggest realistic, actionable habits.',
+      timeoutMs: 12000,
+    });
+
+    res.status(200).json({
+      status: 'ok',
+      month,
+      model: env.GEMINI_MODEL,
+      reply: aiResult.text.trim(),
+    });
+  } catch (err) {
+    if (err.status && err.code) {
+      return res.status(err.status).json({
+        error: err.name || 'AI Error',
+        code: err.code,
+        message: err.message,
+      });
+    }
+    next(err);
+  }
+}

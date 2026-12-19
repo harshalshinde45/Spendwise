@@ -1,12 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SpendWiseCompanion" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/spendwise_terracotta</item>
-        <item name="colorPrimaryDark">@color/spendwise_terracotta_dark</item>
-        <item name="colorSecondary">@color/spendwise_forest</item>
-        <item name="android:windowBackground">@color/spendwise_bg</item>
-        <item name="android:statusBarColor">@color/spendwise_bg</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="colorSurface">@color/spendwise_surface</item>
-    </style>
+    <style name="Theme.SpendWise" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

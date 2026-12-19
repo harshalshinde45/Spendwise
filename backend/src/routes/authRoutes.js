@@ -1,5 +1,13 @@
 import { Router } from 'express';
-import { register, login, getMe } from '../controllers/authController.js';
+import {
+  register,
+  login,
+  getMe,
+  refreshSession,
+  logout,
+  forgotPassword,
+  resetPassword,
+} from '../controllers/authController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireDatabase } from '../config/database.js';
 
@@ -10,6 +18,10 @@ router.use(requireDatabase);
 
 router.post('/register', register);
 router.post('/login', login);
+router.post('/refresh', refreshSession);
+router.post('/logout', logout);
+router.post('/forgot-password', forgotPassword);
+router.post('/reset-password', resetPassword);
 router.get('/me', requireAuth, getMe);
 
 export default router;

@@ -25,6 +25,15 @@ const monthlyBudgetSchema = new mongoose.Schema(
         message: 'amountPaise must be an integer minor unit (no fractions)',
       },
     },
+    categoryLimits: {
+      type: Map,
+      of: {
+        type: Number,
+        min: 0,
+        max: MAX_AMOUNT_PAISE,
+      },
+      default: () => new Map(),
+    },
     createdAt: {
       type: Date,
       default: Date.now,

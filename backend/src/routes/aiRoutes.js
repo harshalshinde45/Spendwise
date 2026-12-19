@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { getAIStatus, pingAI, parseExpense, getSpendingInsights } from '../controllers/aiController.js';
+import {
+  getAIStatus,
+  pingAI,
+  parseExpense,
+  getSpendingInsights,
+  askFinancialAssistant,
+} from '../controllers/aiController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { aiRateLimiter } from '../middleware/aiLimiter.js';
 import { requireDatabase } from '../config/database.js';
@@ -23,5 +29,8 @@ router.post('/parse-expense', parseExpense);
 
 // AI Spending Analyst & Personalized Budget Recommendations (requires DB for aggregation)
 router.post('/insights', requireDatabase, getSpendingInsights);
+
+// Conversational AI Financial Assistant (requires DB for verified aggregates)
+router.post('/assistant', requireDatabase, askFinancialAssistant);
 
 export default router;
