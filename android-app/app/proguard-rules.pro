@@ -8,9 +8,11 @@
 -keep class com.spendwise.app.data.remote.** { *; }
 -keepclassmembers class com.spendwise.app.data.remote.** { *; }
 
-# Keep Room entities and database classes
+# Keep Room entities, SQLCipher JNI, and database classes
 -keep class com.spendwise.app.data.local.entity.** { *; }
 -keep class * extends androidx.room.RoomDatabase
+-keep class net.zetetic.** { *; }
+-dontwarn net.zetetic.**
 -dontwarn androidx.room.paging.**
 
 # Keep WorkManager workers & NotificationListenerService instantiated via reflection

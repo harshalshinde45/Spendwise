@@ -24,12 +24,24 @@ android {
         applicationId = "com.spendwise.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "2.2.0"
+        versionCode = 5
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+            buildConfigField("boolean", "AUTO_NOTIFICATION_SCANNER_INCLUDED", "false")
+        }
+        create("autoDetect") {
+            dimension = "distribution"
+            buildConfigField("boolean", "AUTO_NOTIFICATION_SCANNER_INCLUDED", "true")
         }
     }
 
@@ -109,15 +121,18 @@ dependencies {
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // Room Database (Primary Offline-First Persistence)
+    // Room Database + SQLCipher AES-256 Encryption (Primary Offline-First Persistence)
     val roomVersion = "2.6.1"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
+    implementation("androidx.sqlite:sqlite-ktx:2.4.0")
+    implementation("net.zetetic:sqlcipher-android:4.6.1@aar")
     ksp("androidx.room:room-compiler:$roomVersion")
 
-    // DataStore & Encrypted Token Storage
+    // DataStore, Biometrics & Encrypted Token Storage
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.biometric:biometric:1.1.0")
 
     // WorkManager (Background Offline Sync & Daily Summary Alerts)
     implementation("androidx.work:work-runtime-ktx:2.9.1")

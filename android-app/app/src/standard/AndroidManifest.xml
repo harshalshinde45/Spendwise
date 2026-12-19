@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Standard sideload-safe flavor removes BIND_NOTIFICATION_LISTENER_SERVICE
+         so Google Play Protect Enhanced Fraud Protection allows direct APK installs cleanly. -->
+    <application>
+        <service
+            android:name="com.spendwise.app.detection.BankNotificationListener"
+            tools:node="remove" />
+    </application>
+</manifest>

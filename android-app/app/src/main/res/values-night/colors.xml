@@ -1,28 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- SpendWise Dark Mode Palette: Deep Indigo (#051230) • Vandyke Brown (#4B3317) • Raw Sienna (#BB7125) -->
-    <color name="spendwise_terracotta">#D18536</color>
-    <color name="spendwise_terracotta_dark">#BB7125</color>
-    <color name="spendwise_terracotta_light">#2B1E11</color>
+    <!-- SpendWise Botanical Wealth Dark Palette: Obsidian Charcoal • Soft Sage • Warm Sand -->
+    <color name="spendwise_forest">#62B88E</color>
+    <color name="spendwise_forest_light">#172B22</color>
+    <color name="spendwise_terracotta">#D2AC67</color>
+    <color name="spendwise_terracotta_dark">#62B88E</color>
+    <color name="spendwise_terracotta_light">#2B2418</color>
 
-    <color name="spendwise_forest">#F6F2EA</color>
-    <color name="spendwise_forest_light">#0F224D</color>
+    <color name="spendwise_bg">#111412</color>
+    <color name="spendwise_surface">#1A1F1C</color>
+    <color name="spendwise_border">#2F3833</color>
 
-    <color name="spendwise_bg">#040D22</color>
-    <color name="spendwise_surface">#081636</color>
-    <color name="spendwise_border">#162850</color>
-
-    <color name="spendwise_text_primary">#F6F2EA</color>
-    <color name="spendwise_text_secondary">#A6B2CC</color>
-    <color name="spendwise_text_muted">#6C7B9E</color>
+    <color name="spendwise_text_primary">#F4F2EC</color>
+    <color name="spendwise_text_secondary">#AEB6B1</color>
+    <color name="spendwise_text_muted">#7B8580</color>
 
     <!-- Status & Semantic (Dark) -->
-    <color name="status_green">#45C48D</color>
-    <color name="status_green_bg">#0D2B22</color>
-    <color name="status_amber">#E0984B</color>
-    <color name="status_amber_bg">#2E2010</color>
-    <color name="status_red">#EF6B68</color>
-    <color name="status_red_bg">#33151A</color>
+    <color name="status_green">#58C492</color>
+    <color name="status_green_bg">#122C21</color>
+    <color name="status_amber">#E6B056</color>
+    <color name="status_amber_bg">#2E2414</color>
+    <color name="status_red">#EA7A74</color>
+    <color name="status_red_bg">#331918</color>
 
     <color name="white">#FFFFFF</color>
 </resources>

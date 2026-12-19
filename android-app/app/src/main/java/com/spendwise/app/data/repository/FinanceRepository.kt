@@ -12,7 +12,10 @@ import com.google.gson.reflect.TypeToken
 import com.spendwise.app.data.local.SpendWiseDatabase
 import com.spendwise.app.data.local.entity.BudgetEntity
 import com.spendwise.app.data.local.entity.DetectionStatus
+import com.spendwise.app.data.local.entity.GoalEntity
+import com.spendwise.app.data.local.entity.NotificationLogEntity
 import com.spendwise.app.data.local.entity.PendingDetectionEntity
+import com.spendwise.app.data.local.entity.SubscriptionEntity
 import com.spendwise.app.data.local.entity.SyncStatus
 import com.spendwise.app.data.local.entity.TransactionEntity
 import com.spendwise.app.data.preferences.SecureTokenStore
@@ -20,7 +23,11 @@ import com.spendwise.app.data.preferences.UserPreferencesRepository
 import com.spendwise.app.data.remote.AiAssistantRequest
 import com.spendwise.app.data.remote.AiInsightsRequest
 import com.spendwise.app.data.remote.AiInsightsResponse
+import com.spendwise.app.data.remote.AuditEventDto
+import com.spendwise.app.data.remote.DeleteAccountRequest
 import com.spendwise.app.data.remote.RetrofitClient
+import com.spendwise.app.data.remote.SessionItemDto
+import com.spendwise.app.security.DatabaseKeyManager
 import com.spendwise.app.detection.FingerprintGenerator
 import com.spendwise.app.detection.TransactionParser
 import com.spendwise.app.domain.intelligence.FinancialIntelligenceEngine
@@ -65,6 +72,263 @@ class FinanceRepository(
 
     fun observePendingDetectionCount(userId: String): Flow<Int> =
         db.pendingDetectionDao().observePendingCount(userId)
+
+    fun observeGoals(userId: String): Flow<List<GoalEntity>> =
+        db.goalDao().observeAllForUser(userId)
+
+    fun observeSubscriptions(userId: String): Flow<List<SubscriptionEntity>> =
+        db.subscriptionDao().observeAllForUser(userId)
+
+    fun observeNotificationLogs(userId: String): Flow<List<NotificationLogEntity>> =
+        db.notificationLogDao().observeAllForUser(userId)
+
+    fun observeUnreadNotificationCount(userId: String): Flow<Int> =
+        db.notificationLogDao().observeUnreadCount(userId)
+
+    suspend fun saveGoalOfflineFirst(
+        userId: String,
+        existingClientId: String? = null,
+        name: String,
+        targetPaise: Long,
+        savedPaise: Long,
+        targetDate: String,
+        category: String = "General",
+        personalMessage: String = ""
+    ) {
+        val existing = existingClientId?.let { db.goalDao().getByClientId(userId, it) }
+        val now = System.currentTimeMillis()
+        db.goalDao().upsert(
+            GoalEntity(
+                clientId = existing?.clientId ?: UUID.randomUUID().toString(),
+                serverId = existing?.serverId,
+                userId = userId,
+                name = name.trim(),
+                targetPaise = targetPaise.coerceAtLeast(100L),
+                savedPaise = savedPaise.coerceAtLeast(0L),
+                targetDate = targetDate.trim(),
+                personalMessage = personalMessage.trim(),
+                category = category.ifBlank { "General" },
+                syncStatus = SyncStatus.PENDING_SYNC,
+                isDeleted = false,
+                createdAt = existing?.createdAt ?: now,
+                updatedAt = now
+            )
+        )
+        scheduleBackgroundSync()
+    }
+
+    suspend fun contributeToGoalOfflineFirst(userId: String, clientId: String, deltaPaise: Long) {
+        val existing = db.goalDao().getByClientId(userId, clientId) ?: return
+        val newSaved = (existing.savedPaise + deltaPaise).coerceAtLeast(0L)
+        db.goalDao().upsert(
+            existing.copy(
+                savedPaise = newSaved,
+                syncStatus = SyncStatus.PENDING_SYNC,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        if (newSaved >= existing.targetPaise && existing.savedPaise < existing.targetPaise) {
+            logAndNotify(userId, "Savings Goal Achieved", "You reached 100% of your '${existing.name}' goal!", "GOAL")
+        }
+        scheduleBackgroundSync()
+    }
+
+    suspend fun deleteGoalOfflineFirst(userId: String, clientId: String) {
+        val existing = db.goalDao().getByClientId(userId, clientId) ?: return
+        if (existing.serverId.isNullOrBlank()) {
+            db.goalDao().hardDelete(userId, clientId)
+        } else {
+            db.goalDao().markSoftDeleted(userId, clientId)
+            scheduleBackgroundSync()
+        }
+    }
+
+    suspend fun saveSubscriptionOfflineFirst(
+        userId: String,
+        existingClientId: String? = null,
+        name: String,
+        merchant: String,
+        amountPaise: Long,
+        billingCycle: String,
+        nextDueDate: String,
+        category: String,
+        isActive: Boolean = true,
+        autoDetected: Boolean = false
+    ) {
+        val existing = existingClientId?.let { db.subscriptionDao().getByClientId(userId, it) }
+        val now = System.currentTimeMillis()
+        db.subscriptionDao().upsert(
+            SubscriptionEntity(
+                clientId = existing?.clientId ?: UUID.randomUUID().toString(),
+                serverId = existing?.serverId,
+                userId = userId,
+                name = name.trim(),
+                merchant = merchant.trim().ifBlank { name.trim() },
+                amountPaise = amountPaise.coerceAtLeast(1L),
+                billingCycle = billingCycle,
+                nextDueDate = nextDueDate.trim(),
+                category = category.ifBlank { "Entertainment" },
+                isActive = isActive,
+                autoDetected = existing?.autoDetected ?: autoDetected,
+                syncStatus = SyncStatus.PENDING_SYNC,
+                isDeleted = false,
+                createdAt = existing?.createdAt ?: now,
+                updatedAt = now
+            )
+        )
+        scheduleBackgroundSync()
+    }
+
+    suspend fun deleteSubscriptionOfflineFirst(userId: String, clientId: String) {
+        val existing = db.subscriptionDao().getByClientId(userId, clientId) ?: return
+        if (existing.serverId.isNullOrBlank()) {
+            db.subscriptionDao().hardDelete(userId, clientId)
+        } else {
+            db.subscriptionDao().markSoftDeleted(userId, clientId)
+            scheduleBackgroundSync()
+        }
+    }
+
+    suspend fun markAllNotificationsRead(userId: String) {
+        db.notificationLogDao().markAllRead(userId)
+    }
+
+    suspend fun clearNotificationLogs(userId: String) {
+        db.notificationLogDao().deleteAllForUser(userId)
+    }
+
+    suspend fun logAndNotify(
+        userId: String,
+        title: String,
+        body: String,
+        category: String,
+        redactedLockscreenBody: String? = null
+    ) {
+        db.notificationLogDao().insert(
+            NotificationLogEntity(
+                userId = userId,
+                title = title,
+                body = body,
+                category = category
+            )
+        )
+        val settings = prefsRepo.getSettingsOnce()
+        if (settings.notificationsEnabled) {
+            val shownBody = if (settings.hideNotificationAmounts && !redactedLockscreenBody.isNullOrBlank()) {
+                redactedLockscreenBody
+            } else {
+                body
+            }
+            NotificationHelper.notify(
+                context = context,
+                channelId = if (category == "BUDGET" || category == "UNUSUAL") {
+                    NotificationHelper.CHANNEL_BUDGET_ALERTS
+                } else {
+                    NotificationHelper.CHANNEL_SYNC_STATUS
+                },
+                notificationId = (System.currentTimeMillis() % 100_000L).toInt() + 4000,
+                title = title,
+                body = shownBody
+            )
+        }
+    }
+
+    suspend fun fetchActiveSessions(): Result<List<SessionItemDto>> {
+        return try {
+            val api = RetrofitClient.createAuthenticatedApi(prefsRepo.getSettingsOnce().backendUrl, tokenStore)
+            val res = api.listSessions()
+            val body = res.body()
+            if (res.isSuccessful && body != null) Result.success(body.sessions)
+            else Result.failure(Exception(parseError(res.errorBody()?.string(), "Unable to fetch sessions.")))
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Offline — sessions unavailable."))
+        }
+    }
+
+    suspend fun revokeRemoteSession(familyId: String): Result<String> {
+        return try {
+            val api = RetrofitClient.createAuthenticatedApi(prefsRepo.getSettingsOnce().backendUrl, tokenStore)
+            val res = api.revokeSession(familyId)
+            if (res.isSuccessful) Result.success("Session revoked.")
+            else Result.failure(Exception(parseError(res.errorBody()?.string(), "Failed to revoke session.")))
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Network error while revoking session."))
+        }
+    }
+
+    suspend fun logoutAllDevices(): Result<String> {
+        return try {
+            val api = RetrofitClient.createAuthenticatedApi(prefsRepo.getSettingsOnce().backendUrl, tokenStore)
+            val res = api.logoutAllSessions()
+            if (res.isSuccessful) Result.success("All sessions revoked.")
+            else Result.failure(Exception(parseError(res.errorBody()?.string(), "Failed to revoke all sessions.")))
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Network error."))
+        }
+    }
+
+    suspend fun fetchSecurityAuditLog(): Result<List<AuditEventDto>> {
+        return try {
+            val api = RetrofitClient.createAuthenticatedApi(prefsRepo.getSettingsOnce().backendUrl, tokenStore)
+            val res = api.getAuditLog()
+            val body = res.body()
+            if (res.isSuccessful && body != null) Result.success(body.events)
+            else Result.failure(Exception(parseError(res.errorBody()?.string(), "Unable to fetch audit log.")))
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Offline — audit log unavailable."))
+        }
+    }
+
+    suspend fun exportAllFinancialDataJson(userId: String): Result<String> {
+        return try {
+            val api = RetrofitClient.createAuthenticatedApi(prefsRepo.getSettingsOnce().backendUrl, tokenStore)
+            val res = api.exportPrivacyData()
+            val raw = res.body()?.string()
+            if (res.isSuccessful && !raw.isNullOrBlank()) {
+                Result.success(raw)
+            } else {
+                // Offline fallback: export verified local encrypted Room snapshot
+                Result.success(buildLocalJsonExport(userId))
+            }
+        } catch (_: Exception) {
+            Result.success(buildLocalJsonExport(userId))
+        }
+    }
+
+    private suspend fun buildLocalJsonExport(userId: String): String {
+        val txns = db.transactionDao().getForMonthSync(userId, "%")
+        val goals = db.goalDao().getAllSync(userId)
+        val subs = db.subscriptionDao().getAllSync(userId)
+        val payload = mapOf(
+            "exportedAt" to java.time.Instant.now().toString(),
+            "source" to "local_encrypted_room_snapshot",
+            "transactionsCount" to txns.size,
+            "goalsCount" to goals.size,
+            "subscriptionsCount" to subs.size,
+            "transactions" to txns,
+            "goals" to goals,
+            "subscriptions" to subs
+        )
+        return gson.toJson(payload)
+    }
+
+    suspend fun deleteAccountPermanently(userId: String, password: String): Result<String> {
+        return try {
+            val api = RetrofitClient.createAuthenticatedApi(prefsRepo.getSettingsOnce().backendUrl, tokenStore)
+            val res = api.deleteAccount(DeleteAccountRequest(password = password))
+            if (!res.isSuccessful) {
+                return Result.failure(Exception(parseError(res.errorBody()?.string(), "Account deletion failed.")))
+            }
+            // Purge all local encrypted Room records, preferences, and tokens
+            db.clearAllUserData(userId)
+            prefsRepo.clearAllUserPreferences()
+            tokenStore.wipeAll()
+            DatabaseKeyManager.wipeKey(context)
+            Result.success("Account and all cloud + local financial records permanently deleted.")
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Internet connection required to permanently delete cloud account."))
+        }
+    }
 
     suspend fun saveTransactionOfflineFirst(
         userId: String,
@@ -235,6 +499,7 @@ class FinanceRepository(
             rawSender = extracted.rawSender,
             detectionSource = sourceLabel,
             possibleDuplicate = dupCount > 0,
+            confidenceScore = extracted.confidenceScore,
             detectedAt = System.currentTimeMillis()
         )
         db.pendingDetectionDao().insert(entity)
@@ -311,15 +576,13 @@ class FinanceRepository(
                 transactionReference = extracted.transactionReference,
                 fingerprint = extracted.fingerprint
             )
-            if (settings.notificationsEnabled) {
-                NotificationHelper.notify(
-                    context = context,
-                    channelId = NotificationHelper.CHANNEL_SYNC_STATUS,
-                    notificationId = (postTime % 100_000L).toInt() + 2000,
-                    title = "Auto-Recorded $formattedAmount",
-                    body = "${extracted.merchant} • ${extracted.category} (${extracted.bank}) saved & queued for cloud sync."
-                )
-            }
+            logAndNotify(
+                userId = userId,
+                title = "Auto-Recorded $formattedAmount",
+                body = "${extracted.merchant} • ${extracted.category} (${extracted.bank}) saved & queued for cloud sync.",
+                category = "DETECTION",
+                redactedLockscreenBody = "New ${extracted.category} transaction at ${extracted.merchant} recorded automatically."
+            )
             Result.success("Auto-recorded $formattedAmount at ${extracted.merchant} (${extracted.category}).")
         } else {
             val pending = PendingDetectionEntity(
@@ -337,6 +600,7 @@ class FinanceRepository(
                 rawSender = extracted.rawSender,
                 detectionSource = "notification",
                 possibleDuplicate = false,
+                confidenceScore = extracted.confidenceScore,
                 detectedAt = postTime
             )
             db.pendingDetectionDao().insert(pending)
@@ -429,24 +693,24 @@ class FinanceRepository(
             if (highestAlert.thresholdPercent > prevThreshold) {
                 alertedMap.put(key, highestAlert.thresholdPercent)
                 prefsRepo.setLastAlertedThresholdsJson(alertedMap.toString())
-                NotificationHelper.notify(
-                    context = context,
-                    channelId = NotificationHelper.CHANNEL_BUDGET_ALERTS,
-                    notificationId = 1000 + highestAlert.thresholdPercent,
+                logAndNotify(
+                    userId = userId,
                     title = highestAlert.title,
-                    body = highestAlert.message
+                    body = highestAlert.message,
+                    category = "BUDGET",
+                    redactedLockscreenBody = "You reached ${highestAlert.thresholdPercent}% of your monthly budget. Open SpendWise to review."
                 )
             }
         }
 
         // Notify if the newly recorded expense is an unusual spending outlier
         if (snapshot.unusualExpenses.any { it.clientId == latestTxn.clientId }) {
-            NotificationHelper.notify(
-                context = context,
-                channelId = NotificationHelper.CHANNEL_BUDGET_ALERTS,
-                notificationId = 1500,
+            logAndNotify(
+                userId = userId,
                 title = "Unusual Expense Detected",
-                body = "${latestTxn.description.ifBlank { latestTxn.category }} (${FinancialIntelligenceEngine.formatMoney(latestTxn.amountPaise, settings.currencyCode)}) is significantly above your typical expense this month."
+                body = "${latestTxn.description.ifBlank { latestTxn.category }} (${FinancialIntelligenceEngine.formatMoney(latestTxn.amountPaise, settings.currencyCode)}) is significantly above your typical expense this month.",
+                category = "UNUSUAL",
+                redactedLockscreenBody = "An unusual ${latestTxn.category} expense was recorded. Open SpendWise to review."
             )
         }
     }

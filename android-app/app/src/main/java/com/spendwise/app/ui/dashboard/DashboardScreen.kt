@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.spendwise.app.BuildConfig
 import com.spendwise.app.data.local.entity.SyncStatus
 import com.spendwise.app.data.local.entity.TransactionEntity
 import com.spendwise.app.data.local.entity.TransactionType
@@ -77,6 +78,11 @@ fun DashboardScreen(
     onOpenReview: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTransactions: () -> Unit,
+    onOpenTransactionDetail: (String) -> Unit,
+    onOpenAddExpense: () -> Unit,
+    onOpenAddIncome: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
     onOpenBudgets: () -> Unit
 ) {
     LazyColumn(
@@ -115,15 +121,16 @@ fun DashboardScreen(
             }
         }
 
-        // Live Auto-Notification Tracking Status Card
+        // Live Auto-Notification Tracking / Smart Import Banner (flavor-aware)
         item {
+            val isAutoBuild = BuildConfig.AUTO_NOTIFICATION_SCANNER_INCLUDED
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenSettings),
+                    .clickable(onClick = if (isAutoBuild) onOpenSettings else onOpenReview),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (notificationScannerActive) {
+                    containerColor = if (notificationScannerActive && isAutoBuild) {
                         EmeraldPositive.copy(alpha = 0.12f)
                     } else {
                         MaterialTheme.colorScheme.primaryContainer
@@ -138,27 +145,27 @@ fun DashboardScreen(
                     Icon(
                         imageVector = Icons.Default.NotificationsActive,
                         contentDescription = null,
-                        tint = if (notificationScannerActive) EmeraldPositive else MaterialTheme.colorScheme.primary
+                        tint = if (notificationScannerActive && isAutoBuild) EmeraldPositive else MaterialTheme.colorScheme.primary
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (notificationScannerActive) {
-                                "Auto Spend Scanner Active"
-                            } else {
-                                "Enable Auto Spend Detection"
+                            text = when {
+                                !isAutoBuild -> "Smart Import (Share / Paste Bank Alert)"
+                                notificationScannerActive -> "Auto Spend Scanner Active"
+                                else -> "Enable Auto Spend Detection"
                             },
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (notificationScannerActive) {
+                            color = if (notificationScannerActive && isAutoBuild) {
                                 EmeraldPositive
                             } else {
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             }
                         )
                         Text(
-                            text = if (notificationScannerActive) {
-                                "Monitoring UPI, bank & SMS alerts locally — spends record & sync automatically."
-                            } else {
-                                "Tap to grant Android Notification Access so daily UPI & bank spends record automatically."
+                            text = when {
+                                !isAutoBuild -> "Share any UPI or bank SMS directly to SpendWise or paste here — parsed 100% locally."
+                                notificationScannerActive -> "Monitoring UPI, bank & SMS alerts locally — spends record & sync automatically."
+                                else -> "Tap to grant Android Notification Access so daily UPI & bank spends record automatically."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -314,6 +321,19 @@ fun DashboardScreen(
             }
         }
 
+        // Quick Actions Strip (1-tap access to Add Expense, Add Income, Goals & Subscriptions)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickActionPill(label = "+ Expense", onClick = onOpenAddExpense, modifier = Modifier.weight(1f))
+                QuickActionPill(label = "+ Income", onClick = onOpenAddIncome, modifier = Modifier.weight(1f))
+                QuickActionPill(label = "Goals", onClick = onOpenGoals, modifier = Modifier.weight(1f))
+                QuickActionPill(label = "Bills", onClick = onOpenSubscriptions, modifier = Modifier.weight(1f))
+            }
+        }
+
         // Monthly Spending Graph (Daily Bars)
         item {
             Card(
@@ -415,11 +435,38 @@ fun DashboardScreen(
             }
         } else {
             items(recentTransactions.take(6), key = { it.clientId }) { txn ->
-                CompactTransactionRow(txn = txn, currencyCode = currencyCode, onClick = onOpenTransactions)
+                CompactTransactionRow(
+                    txn = txn,
+                    currencyCode = currencyCode,
+                    onClick = { onOpenTransactionDetail(txn.clientId) }
+                )
             }
         }
 
         item { Spacer(modifier = Modifier.height(76.dp)) }
+    }
+}
+
+@Composable
+private fun QuickActionPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Box(
+            modifier = Modifier.padding(vertical = 11.dp, horizontal = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
+            )
+        }
     }
 }
 

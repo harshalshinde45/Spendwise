@@ -60,6 +60,7 @@ fun TransactionsScreen(
     transactions: List<TransactionEntity>,
     selectedMonth: String,
     currencyCode: String,
+    onOpenTransactionDetail: (String) -> Unit,
     onSaveTransaction: (
         existingClientId: String?,
         amountPaise: Long,
@@ -182,6 +183,7 @@ fun TransactionsScreen(
                     items(filtered, key = { it.clientId }) { txn ->
                         val isCredit = txn.type == TransactionType.INCOME || txn.type == TransactionType.REFUND
                         Card(
+                            onClick = { onOpenTransactionDetail(txn.clientId) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)

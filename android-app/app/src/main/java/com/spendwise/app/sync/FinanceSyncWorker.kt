@@ -7,14 +7,20 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.spendwise.app.data.local.SpendWiseDatabase
 import com.spendwise.app.data.local.entity.BudgetEntity
+import com.spendwise.app.data.local.entity.GoalEntity
+import com.spendwise.app.data.local.entity.SubscriptionEntity
 import com.spendwise.app.data.local.entity.SyncStatus
 import com.spendwise.app.data.local.entity.TransactionEntity
 import com.spendwise.app.data.preferences.SecureTokenStore
 import com.spendwise.app.data.preferences.UserPreferencesRepository
 import com.spendwise.app.data.remote.BudgetPutRequest
+import com.spendwise.app.data.remote.GoalDto
 import com.spendwise.app.data.remote.RetrofitClient
+import com.spendwise.app.data.remote.SubscriptionDto
 import com.spendwise.app.data.remote.SyncExpenseUpsertDto
 import com.spendwise.app.data.remote.SyncExpensesRequest
+import com.spendwise.app.data.remote.SyncGoalsRequest
+import com.spendwise.app.data.remote.SyncSubscriptionsRequest
 import com.spendwise.app.notifications.NotificationHelper
 import java.time.Instant
 import java.time.YearMonth
@@ -211,7 +217,132 @@ class FinanceSyncWorker(
                 }
             }
 
+            // 5. Push & pull Savings Goals
+            runCatching {
+                val unsyncedGoals = db.goalDao().getUnsyncedForUser(userId)
+                val goalUpserts = unsyncedGoals.filter { !it.isDeleted }
+                val goalDeletes = unsyncedGoals.filter { it.isDeleted }
+                if (goalUpserts.isNotEmpty() || goalDeletes.isNotEmpty()) {
+                    val res = api.syncGoals(
+                        SyncGoalsRequest(
+                            upserts = goalUpserts.map { g ->
+                                GoalDto(
+                                    id = g.serverId,
+                                    clientId = g.clientId,
+                                    name = g.name,
+                                    targetPaise = g.targetPaise,
+                                    savedPaise = g.savedPaise,
+                                    targetDate = g.targetDate,
+                                    personalMessage = g.personalMessage,
+                                    category = g.category
+                                )
+                            },
+                            deletes = goalDeletes.map { it.serverId ?: it.clientId }
+                        )
+                    )
+                    val gBody = res.body()
+                    if (res.isSuccessful && gBody != null) {
+                        for (remote in gBody.synced) {
+                            val cid = remote.clientId ?: continue
+                            db.goalDao().updateSyncState(userId, cid, SyncStatus.SYNCED, remote.id)
+                        }
+                        for (deleted in goalDeletes) {
+                            db.goalDao().hardDelete(userId, deleted.clientId)
+                        }
+                    }
+                }
+                val pullGoals = api.getGoals()
+                pullGoals.body()?.forEach { remote ->
+                    val srvId = remote.id ?: return@forEach
+                    val existing = remote.clientId?.let { db.goalDao().getByClientId(userId, it) }
+                        ?: db.goalDao().getByServerId(userId, srvId)
+                    if (existing != null && existing.syncStatus != SyncStatus.SYNCED) return@forEach
+                    db.goalDao().upsert(
+                        GoalEntity(
+                            clientId = existing?.clientId ?: remote.clientId ?: srvId,
+                            serverId = srvId,
+                            userId = userId,
+                            name = remote.name,
+                            targetPaise = remote.targetPaise,
+                            savedPaise = remote.savedPaise,
+                            targetDate = remote.targetDate,
+                            personalMessage = remote.personalMessage,
+                            category = remote.category,
+                            syncStatus = SyncStatus.SYNCED,
+                            isDeleted = false,
+                            createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+            }
+
+            // 6. Push & pull Subscriptions
+            runCatching {
+                val unsyncedSubs = db.subscriptionDao().getUnsyncedForUser(userId)
+                val subUpserts = unsyncedSubs.filter { !it.isDeleted }
+                val subDeletes = unsyncedSubs.filter { it.isDeleted }
+                if (subUpserts.isNotEmpty() || subDeletes.isNotEmpty()) {
+                    val res = api.syncSubscriptions(
+                        SyncSubscriptionsRequest(
+                            upserts = subUpserts.map { s ->
+                                SubscriptionDto(
+                                    id = s.serverId,
+                                    clientId = s.clientId,
+                                    name = s.name,
+                                    merchant = s.merchant,
+                                    amountPaise = s.amountPaise,
+                                    billingCycle = s.billingCycle,
+                                    nextDueDate = s.nextDueDate,
+                                    category = s.category,
+                                    isActive = s.isActive,
+                                    autoDetected = s.autoDetected
+                                )
+                            },
+                            deletes = subDeletes.map { it.serverId ?: it.clientId }
+                        )
+                    )
+                    val sBody = res.body()
+                    if (res.isSuccessful && sBody != null) {
+                        for (remote in sBody.synced) {
+                            val cid = remote.clientId ?: continue
+                            db.subscriptionDao().updateSyncState(userId, cid, SyncStatus.SYNCED, remote.id)
+                        }
+                        for (deleted in subDeletes) {
+                            db.subscriptionDao().hardDelete(userId, deleted.clientId)
+                        }
+                    }
+                }
+                val pullSubs = api.getSubscriptions()
+                pullSubs.body()?.forEach { remote ->
+                    val srvId = remote.id ?: return@forEach
+                    val existing = remote.clientId?.let { db.subscriptionDao().getByClientId(userId, it) }
+                        ?: db.subscriptionDao().getByServerId(userId, srvId)
+                    if (existing != null && existing.syncStatus != SyncStatus.SYNCED) return@forEach
+                    db.subscriptionDao().upsert(
+                        SubscriptionEntity(
+                            clientId = existing?.clientId ?: remote.clientId ?: srvId,
+                            serverId = srvId,
+                            userId = userId,
+                            name = remote.name,
+                            merchant = remote.merchant,
+                            amountPaise = remote.amountPaise,
+                            billingCycle = remote.billingCycle,
+                            nextDueDate = remote.nextDueDate,
+                            category = remote.category,
+                            isActive = remote.isActive,
+                            autoDetected = remote.autoDetected,
+                            syncStatus = SyncStatus.SYNCED,
+                            isDeleted = false,
+                            createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+            }
+
             prefsRepo.setLastSyncTimestamp(System.currentTimeMillis())
+            prefsRepo.setLastSyncServerCursor(Instant.now().toString())
             Result.success()
         } catch (_: Exception) {
             handleRetry(settings.notificationsEnabled)

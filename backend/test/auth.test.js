@@ -110,7 +110,7 @@ describe('Authentication & Token Security', () => {
     const hash = await User.hashPassword(plain);
 
     assert.notStrictEqual(hash, plain);
-    assert.ok(hash.startsWith('$2')); // bcrypt salt format
+    assert.ok(hash.startsWith('scrypt$')); // memory-hard scrypt format
 
     const userInstance = new User({
       name: 'Test User',

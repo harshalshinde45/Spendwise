@@ -180,4 +180,20 @@ class SmsDetectionTest {
             )
         )
     }
+
+    @Test
+    fun normalizesGatewayMerchantNamesAndComputesBoundedConfidenceScore() {
+        assertEquals("Swiggy Instamart", TransactionParser.normalizeMerchant("RAZORPAY*SWIGGY*INSTAMART"))
+        assertEquals("Amazon", TransactionParser.normalizeMerchant("PAYU/AMZN MKTP INDIA"))
+        assertEquals("Netflix", TransactionParser.normalizeMerchant("BILLDESK*NETFLIX.COM"))
+
+        val highConf = TransactionParser.parse(
+            "VM-HDFCBK",
+            "INR 649.00 debited from A/c **4321 to RAZORPAY*NETFLIX.COM on 19-Dec-26 via UPI. Ref: 9988776655."
+        )
+        assertNotNull(highConf)
+        assertEquals("Netflix", highConf!!.merchant)
+        assertEquals("Entertainment", highConf.category)
+        assertTrue(highConf.confidenceScore in 0.85..0.99)
+    }
 }

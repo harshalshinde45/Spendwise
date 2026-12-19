@@ -246,6 +246,60 @@ fun AnalyticsScreen(
             }
         }
 
+        // Merchant-Level Analysis
+        if (snapshot.topMerchants.isNotEmpty()) {
+            item {
+                Text("Top Merchants", style = MaterialTheme.typography.titleMedium)
+            }
+            items(snapshot.topMerchants) { m ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(m.merchant, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "${m.count} txn(s) • Avg ${FinancialIntelligenceEngine.formatMoney(m.avgTicketPaise, currencyCode)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = FinancialIntelligenceEngine.formatMoney(m.spentPaise, currencyCode),
+                            fontWeight = FontWeight.Bold,
+                            color = RawSienna
+                        )
+                    }
+                }
+            }
+        }
+
+        // Constructive Behavioral Intelligence
+        if (snapshot.behavioralPatterns.isNotEmpty()) {
+            item {
+                Text("Spending Patterns", style = MaterialTheme.typography.titleMedium)
+            }
+            items(snapshot.behavioralPatterns) { pat ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(pat.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(pat.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
+                    }
+                }
+            }
+        }
+
         item { Spacer(modifier = Modifier.height(76.dp)) }
     }
 }

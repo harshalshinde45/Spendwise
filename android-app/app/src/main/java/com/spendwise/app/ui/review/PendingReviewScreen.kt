@@ -196,7 +196,7 @@ fun PendingReviewScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Extracted via ${item.detectionSource.uppercase()} (${item.bank ?: item.rawSender})" +
+                                text = "Extracted via ${item.detectionSource.uppercase()} (${item.bank ?: item.rawSender}) • ${(item.confidenceScore * 100).toInt()}% confidence" +
                                     (item.transactionReference?.let { " • Ref: $it" } ?: ""),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

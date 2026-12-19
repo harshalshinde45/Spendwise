@@ -5,6 +5,7 @@ import {
   updateGoal,
   deleteGoal,
   contributeToGoal,
+  syncGoals,
 } from '../controllers/goalController.js';
 import { requireDatabase } from '../config/database.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -17,6 +18,7 @@ router.use(requireAuth);
 
 router.get('/', getGoals);
 router.post('/', createGoal);
+router.post('/sync', syncGoals);
 router.put('/:id', updateGoal);
 router.delete('/:id', deleteGoal);
 router.post('/:id/contribute', contributeToGoal);

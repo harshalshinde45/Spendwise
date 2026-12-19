@@ -4,10 +4,15 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spendwise.app.SpendWiseApplication
+import com.spendwise.app.data.local.entity.GoalEntity
+import com.spendwise.app.data.local.entity.NotificationLogEntity
 import com.spendwise.app.data.local.entity.PendingDetectionEntity
+import com.spendwise.app.data.local.entity.SubscriptionEntity
 import com.spendwise.app.data.local.entity.TransactionEntity
 import com.spendwise.app.data.preferences.UserSettings
 import com.spendwise.app.data.remote.AiInsightsResponse
+import com.spendwise.app.data.remote.AuditEventDto
+import com.spendwise.app.data.remote.SessionItemDto
 import com.spendwise.app.data.repository.AuthResult
 import com.spendwise.app.domain.intelligence.FinancialIntelligenceEngine
 import com.spendwise.app.domain.intelligence.FinancialSnapshot
@@ -99,6 +104,52 @@ class SpendWiseViewModel(application: Application) : AndroidViewModel(applicatio
             if (auth.isLoggedIn && !uid.isNullOrBlank()) financeRepo.observePendingDetections(uid) else flowOf(emptyList())
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val goals: StateFlow<List<GoalEntity>> = _authState
+        .flatMapLatest { auth ->
+            val uid = auth.userId
+            if (auth.isLoggedIn && !uid.isNullOrBlank()) financeRepo.observeGoals(uid) else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val subscriptions: StateFlow<List<SubscriptionEntity>> = _authState
+        .flatMapLatest { auth ->
+            val uid = auth.userId
+            if (auth.isLoggedIn && !uid.isNullOrBlank()) financeRepo.observeSubscriptions(uid) else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val notificationLogs: StateFlow<List<NotificationLogEntity>> = _authState
+        .flatMapLatest { auth ->
+            val uid = auth.userId
+            if (auth.isLoggedIn && !uid.isNullOrBlank()) financeRepo.observeNotificationLogs(uid) else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val unreadNotificationCount: StateFlow<Int> = _authState
+        .flatMapLatest { auth ->
+            val uid = auth.userId
+            if (auth.isLoggedIn && !uid.isNullOrBlank()) financeRepo.observeUnreadNotificationCount(uid) else flowOf(0)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    private val _sessions = MutableStateFlow<List<SessionItemDto>>(emptyList())
+    val sessions: StateFlow<List<SessionItemDto>> = _sessions.asStateFlow()
+
+    private val _auditEvents = MutableStateFlow<List<AuditEventDto>>(emptyList())
+    val auditEvents: StateFlow<List<AuditEventDto>> = _auditEvents.asStateFlow()
+
+    private val _exportJsonPayload = MutableStateFlow<String?>(null)
+    val exportJsonPayload: StateFlow<String?> = _exportJsonPayload.asStateFlow()
+
+    private val _privacyStatusMessage = MutableStateFlow<String?>(null)
+    val privacyStatusMessage: StateFlow<String?> = _privacyStatusMessage.asStateFlow()
+
+    private val _securityMessage = MutableStateFlow<String?>(null)
+    val securityMessage: StateFlow<String?> = _securityMessage.asStateFlow()
+
+    private val _accountActionError = MutableStateFlow<String?>(null)
+    val accountActionError: StateFlow<String?> = _accountActionError.asStateFlow()
 
     private val currentBudgetEntity = combine(_authState, _selectedMonth) { auth, month ->
         auth.userId to month
@@ -307,6 +358,117 @@ class SpendWiseViewModel(application: Application) : AndroidViewModel(applicatio
         financeRepo.scheduleBackgroundSync()
     }
 
+    // --- Savings Goals & Subscriptions Offline-First CRUD ---
+    fun createGoal(name: String, targetPaise: Long, savedPaise: Long, targetDate: String) {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch {
+            financeRepo.saveGoalOfflineFirst(
+                userId = uid,
+                name = name,
+                targetPaise = targetPaise,
+                savedPaise = savedPaise,
+                targetDate = targetDate
+            )
+        }
+    }
+
+    fun contributeToGoal(clientId: String, amountPaise: Long) {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch { financeRepo.contributeToGoalOfflineFirst(uid, clientId, amountPaise) }
+    }
+
+    fun deleteGoal(clientId: String) {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch { financeRepo.deleteGoalOfflineFirst(uid, clientId) }
+    }
+
+    fun saveSubscription(name: String, amountPaise: Long, cycle: String, nextDueDate: String, category: String) {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch {
+            financeRepo.saveSubscriptionOfflineFirst(
+                userId = uid,
+                name = name,
+                merchant = name,
+                amountPaise = amountPaise,
+                billingCycle = cycle,
+                nextDueDate = nextDueDate,
+                category = category
+            )
+        }
+    }
+
+    fun deleteSubscription(clientId: String) {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch { financeRepo.deleteSubscriptionOfflineFirst(uid, clientId) }
+    }
+
+    // --- Notifications Center ---
+    fun markAllNotificationsRead() {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch { financeRepo.markAllNotificationsRead(uid) }
+    }
+
+    fun clearNotificationLogs() {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch { financeRepo.clearNotificationLogs(uid) }
+    }
+
+    // --- Security, Sessions, Privacy Export & Account Deletion ---
+    fun refreshSecurityCenter() {
+        viewModelScope.launch {
+            financeRepo.fetchActiveSessions().onSuccess { _sessions.value = it }
+            financeRepo.fetchSecurityAuditLog().onSuccess { _auditEvents.value = it }
+        }
+    }
+
+    fun revokeSession(familyId: String) {
+        viewModelScope.launch {
+            financeRepo.revokeRemoteSession(familyId)
+                .onSuccess {
+                    _securityMessage.value = it
+                    refreshSecurityCenter()
+                }
+                .onFailure { _securityMessage.value = it.message }
+        }
+    }
+
+    fun logoutAllDevices() {
+        viewModelScope.launch {
+            financeRepo.logoutAllDevices()
+                .onSuccess {
+                    authRepo.logout()
+                    _authState.value = AuthUiState(isLoggedIn = false, infoMessage = "All sessions revoked safely.")
+                }
+                .onFailure { _securityMessage.value = it.message }
+        }
+    }
+
+    fun exportAllUserData() {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch {
+            financeRepo.exportAllFinancialDataJson(uid)
+                .onSuccess { json ->
+                    _exportJsonPayload.value = json
+                    _privacyStatusMessage.value = "Data export ready (${json.length} bytes). Use Share/Save below."
+                }
+                .onFailure { _privacyStatusMessage.value = it.message }
+        }
+    }
+
+    fun deleteAccountPermanently(password: String) {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch {
+            _accountActionError.value = null
+            financeRepo.deleteAccountPermanently(uid, password)
+                .onSuccess { msg ->
+                    _authState.value = AuthUiState(isLoggedIn = false, infoMessage = msg)
+                }
+                .onFailure { err ->
+                    _accountActionError.value = err.message ?: "Account deletion failed."
+                }
+        }
+    }
+
     // --- Pending Auto-Detection Review Actions ---
     fun confirmDetection(
         detection: PendingDetectionEntity,
@@ -397,30 +559,94 @@ class SpendWiseViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             _aiLoading.value = true
             _aiError.value = null
+
+            val localAnswer = answerLocallyDeterministically(trimmed)
+            if (!settings.value.aiCloudEnabled) {
+                _chatMessages.value = _chatMessages.value + AiChatMessage(
+                    isUser = false,
+                    text = "[Offline Local Intelligence — Cloud AI disabled in Privacy Center]\n$localAnswer"
+                )
+                _aiLoading.value = false
+                return@launch
+            }
+
             val res = financeRepo.askAiAssistant(trimmed, _selectedMonth.value)
             res.onSuccess { reply ->
                 _chatMessages.value = _chatMessages.value + AiChatMessage(isUser = false, text = reply)
             }.onFailure { err ->
-                // Graceful offline/unconfigured fallback using verified local financial intelligence
-                val snap = financialSnapshot.value
-                val currency = settings.value.currencyCode
-                val localFallback = buildString {
-                    append("Gemini is currently offline (${err.message ?: "unavailable"}). Here is your local summary for ${snap.month}:\n")
-                    append("• Expenses: ${FinancialIntelligenceEngine.formatMoney(snap.totalExpensePaise, currency)}\n")
-                    append("• Income: ${FinancialIntelligenceEngine.formatMoney(snap.totalIncomePaise, currency)}\n")
-                    if (snap.monthlyBudgetPaise > 0) {
-                        append("• Remaining Budget: ${FinancialIntelligenceEngine.formatMoney(snap.remainingBudgetPaise, currency)} ")
-                        append("(Safe daily allowance: ${FinancialIntelligenceEngine.formatMoney(snap.dailySafeAllowancePaise, currency)}/day)\n")
-                    }
-                    snap.recommendations.firstOrNull()?.let { append("• Tip: $it") }
-                }
-                _chatMessages.value = _chatMessages.value + AiChatMessage(isUser = false, text = localFallback)
+                _chatMessages.value = _chatMessages.value + AiChatMessage(
+                    isUser = false,
+                    text = "Offline Local Intelligence (${err.message ?: "Cloud AI unavailable"}):\n$localAnswer"
+                )
             }
             _aiLoading.value = false
         }
     }
 
+    private fun answerLocallyDeterministically(question: String): String {
+        val snap = financialSnapshot.value
+        val currency = settings.value.currencyCode
+        val lower = question.lowercase()
+
+        // Affordability evaluation ("Can I afford ₹2,000?")
+        val affordRegex = Regex("(?i)(?:afford|buy|spend|purchase).*?(?:₹|rs\\.?|inr)?\\s*([\\d,]+(?:\\.\\d{1,2})?)")
+        val match = affordRegex.find(question)
+        if (match != null) {
+            val amountRupees = match.groupValues[1].replace(",", "").toDoubleOrNull()
+            if (amountRupees != null && amountRupees > 0) {
+                val res = FinancialIntelligenceEngine.evaluateAffordability(
+                    requestedPaise = Math.round(amountRupees * 100.0),
+                    snapshot = snap,
+                    currencyCode = currency
+                )
+                return "${res.summary}\n(Period analyzed: ${snap.month})"
+            }
+        }
+
+        if (lower.contains("today")) {
+            return "Verified Fact (${snap.month}): You have spent ${FinancialIntelligenceEngine.formatMoney(snap.todayExpensePaise, currency)} today.\n" +
+                if (snap.monthlyBudgetPaise > 0) {
+                    "Estimate: Safe daily allowance for remaining ${snap.daysRemaining} day(s) is ${FinancialIntelligenceEngine.formatMoney(snap.dailySafeAllowancePaise, currency)}/day."
+                } else ""
+        }
+
+        if (lower.contains("category") || lower.contains("most")) {
+            val top = snap.categoryBreakdown.firstOrNull { it.spentPaise > 0 }
+            return if (top != null) {
+                "Verified Fact (${snap.month}): Your highest spending category is ${top.category} at ${FinancialIntelligenceEngine.formatMoney(top.spentPaise, currency)} (${String.format("%.1f", top.sharePercent)}% of total outflow across ${top.count} transactions)."
+            } else {
+                "No outgoing expenses recorded for ${snap.month} yet."
+            }
+        }
+
+        return buildString {
+            append("Verified Facts (${snap.month}):\n")
+            append("• Outflow: ${FinancialIntelligenceEngine.formatMoney(snap.totalExpensePaise, currency)} (Today: ${FinancialIntelligenceEngine.formatMoney(snap.todayExpensePaise, currency)})\n")
+            append("• Income: ${FinancialIntelligenceEngine.formatMoney(snap.totalIncomePaise, currency)} | Net: ${FinancialIntelligenceEngine.formatMoney(snap.netSavingsPaise, currency)}\n")
+            if (snap.monthlyBudgetPaise > 0) {
+                append("• Remaining Budget: ${FinancialIntelligenceEngine.formatMoney(snap.remainingBudgetPaise, currency)} (${String.format("%.0f", snap.budgetUtilizationPercent)}% used)\n")
+                append("Estimate: Safe daily allowance is ${FinancialIntelligenceEngine.formatMoney(snap.dailySafeAllowancePaise, currency)}/day; projected month-end spend is ${FinancialIntelligenceEngine.formatMoney(snap.projectedMonthEndPaise, currency)}.\n")
+            }
+            snap.recommendations.firstOrNull()?.let { append("• Guidance: $it") }
+        }
+    }
+
     // --- Settings Actions ---
+    fun completeOnboarding() = viewModelScope.launch { prefsRepo.setOnboardingCompleted(true) }
+    fun completeFinancialProfileSetup(currency: String, monthlyBudgetPaise: Long, monthlyIncomeTargetPaise: Long) {
+        viewModelScope.launch {
+            prefsRepo.setCurrencyCode(currency)
+            prefsRepo.setMonthlyIncomeTargetPaise(monthlyIncomeTargetPaise)
+            if (monthlyBudgetPaise > 0L) {
+                val uid = _authState.value.userId
+                if (!uid.isNullOrBlank()) {
+                    financeRepo.saveBudgetOfflineFirst(uid, _selectedMonth.value, monthlyBudgetPaise, emptyMap())
+                }
+            }
+            prefsRepo.setProfileSetupCompleted(true)
+        }
+    }
+    fun skipFinancialProfileSetup() = viewModelScope.launch { prefsRepo.setProfileSetupCompleted(true) }
     fun updateBackendUrl(url: String) = viewModelScope.launch { prefsRepo.setBackendUrl(url) }
     fun updateCurrency(code: String) = viewModelScope.launch { prefsRepo.setCurrencyCode(code) }
     fun updateThemeMode(mode: String) = viewModelScope.launch { prefsRepo.setThemeMode(mode) }
@@ -429,5 +655,9 @@ class SpendWiseViewModel(application: Application) : AndroidViewModel(applicatio
     fun updateAutoRecordDetectedSpends(enabled: Boolean) = viewModelScope.launch { prefsRepo.setAutoRecordDetectedSpends(enabled) }
     fun updateNotificationsEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setNotificationsEnabled(enabled) }
     fun updateDailySummaryEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setDailySummaryEnabled(enabled) }
+    fun updateHideNotificationAmounts(hidden: Boolean) = viewModelScope.launch { prefsRepo.setHideNotificationAmounts(hidden) }
+    fun updateBiometricLockEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setBiometricLockEnabled(enabled) }
+    fun updateScreenSecurityEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setScreenSecurityEnabled(enabled) }
+    fun updateAiCloudEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setAiCloudEnabled(enabled) }
     fun updateBudgetThresholds(thresholds: List<Int>) = viewModelScope.launch { prefsRepo.setBudgetAlertThresholds(thresholds) }
 }

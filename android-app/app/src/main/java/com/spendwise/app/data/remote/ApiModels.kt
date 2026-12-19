@@ -156,5 +156,84 @@ data class AiAssistantRequest(
 
 data class AiAssistantResponse(
     @SerializedName("status") val status: String? = null,
-    @SerializedName("reply") val reply: String = ""
+    @SerializedName("reply") val reply: String = "",
+    @SerializedName("periodUsed") val periodUsed: String? = null,
+    @SerializedName("facts") val facts: List<String> = emptyList(),
+    @SerializedName("estimates") val estimates: List<String> = emptyList()
+)
+
+// --- Savings Goals & Subscriptions Sync DTOs ---
+data class GoalDto(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("clientId") val clientId: String? = null,
+    @SerializedName("name") val name: String,
+    @SerializedName("targetPaise") val targetPaise: Long,
+    @SerializedName("savedPaise") val savedPaise: Long = 0L,
+    @SerializedName("targetDate") val targetDate: String = "",
+    @SerializedName("personalMessage") val personalMessage: String = "",
+    @SerializedName("category") val category: String = "General"
+)
+
+data class SyncGoalsRequest(
+    @SerializedName("upserts") val upserts: List<GoalDto>,
+    @SerializedName("deletes") val deletes: List<String>
+)
+
+data class SyncGoalsResponse(
+    @SerializedName("status") val status: String = "ok",
+    @SerializedName("synced") val synced: List<GoalDto> = emptyList(),
+    @SerializedName("deleted") val deleted: List<String> = emptyList()
+)
+
+data class SubscriptionDto(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("clientId") val clientId: String? = null,
+    @SerializedName("name") val name: String,
+    @SerializedName("merchant") val merchant: String = "",
+    @SerializedName("amountPaise") val amountPaise: Long,
+    @SerializedName("billingCycle") val billingCycle: String = "MONTHLY",
+    @SerializedName("nextDueDate") val nextDueDate: String,
+    @SerializedName("category") val category: String = "Entertainment",
+    @SerializedName("isActive") val isActive: Boolean = true,
+    @SerializedName("autoDetected") val autoDetected: Boolean = false
+)
+
+data class SyncSubscriptionsRequest(
+    @SerializedName("upserts") val upserts: List<SubscriptionDto>,
+    @SerializedName("deletes") val deletes: List<String>
+)
+
+data class SyncSubscriptionsResponse(
+    @SerializedName("status") val status: String = "ok",
+    @SerializedName("synced") val synced: List<SubscriptionDto> = emptyList(),
+    @SerializedName("deleted") val deleted: List<String> = emptyList()
+)
+
+// --- Session Management, Account Deletion & Privacy Audit DTOs ---
+data class SessionItemDto(
+    @SerializedName("familyId") val familyId: String,
+    @SerializedName("deviceId") val deviceId: String = "device",
+    @SerializedName("clientType") val clientType: String = "android",
+    @SerializedName("createdAt") val createdAt: String = "",
+    @SerializedName("expiresAt") val expiresAt: String = ""
+)
+
+data class SessionsListResponse(
+    @SerializedName("sessions") val sessions: List<SessionItemDto> = emptyList()
+)
+
+data class DeleteAccountRequest(
+    @SerializedName("password") val password: String
+)
+
+data class AuditEventDto(
+    @SerializedName("id") val id: String = "",
+    @SerializedName("eventType") val eventType: String = "",
+    @SerializedName("clientType") val clientType: String = "",
+    @SerializedName("outcome") val outcome: String = "",
+    @SerializedName("createdAt") val createdAt: String = ""
+)
+
+data class AuditLogResponse(
+    @SerializedName("events") val events: List<AuditEventDto> = emptyList()
 )

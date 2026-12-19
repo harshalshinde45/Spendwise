@@ -8,22 +8,34 @@ import java.util.UUID
 
 /**
  * Hardware-backed AES-256 encrypted storage strictly for authentication secrets and user identity.
+ * Fail-closed: NEVER falls back to unencrypted SharedPreferences.
  */
 class SecureTokenStore(context: Context) {
 
-    private val prefs: SharedPreferences = try {
-        val masterKey = MasterKey.Builder(context)
+    private val appContext = context.applicationContext
+    private val prefs: SharedPreferences = createFailClosedEncryptedPrefs(appContext)
+
+    private fun createFailClosedEncryptedPrefs(ctx: Context): SharedPreferences {
+        return try {
+            buildEncryptedPrefs(ctx)
+        } catch (_: Exception) {
+            // Corrupted Keystore entry -> wipe stale token file and re-initialize encrypted vault
+            ctx.deleteSharedPreferences(SECURE_PREFS_NAME)
+            buildEncryptedPrefs(ctx)
+        }
+    }
+
+    private fun buildEncryptedPrefs(ctx: Context): SharedPreferences {
+        val masterKey = MasterKey.Builder(ctx)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
-        EncryptedSharedPreferences.create(
-            context,
+        return EncryptedSharedPreferences.create(
+            ctx,
             SECURE_PREFS_NAME,
             masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
-    } catch (_: Exception) {
-        context.getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE)
     }
 
     var accessToken: String?
@@ -88,6 +100,11 @@ class SecureTokenStore(context: Context) {
     fun clearSession() {
         val preservedDeviceId = deviceId
         prefs.edit().clear().putString(KEY_DEVICE_ID, preservedDeviceId).apply()
+    }
+
+    fun wipeAll() {
+        prefs.edit().clear().commit()
+        appContext.deleteSharedPreferences(SECURE_PREFS_NAME)
     }
 
     companion object {

@@ -1,12 +1,23 @@
 import crypto from 'node:crypto';
 import { User } from '../models/User.js';
 import { RefreshToken } from '../models/RefreshToken.js';
+import { Expense } from '../models/Expense.js';
+import { MonthlyBudget } from '../models/MonthlyBudget.js';
+import { Goal } from '../models/Goal.js';
+import { Subscription } from '../models/Subscription.js';
+import { MobileDevice } from '../models/MobileDevice.js';
+import { AuditEvent } from '../models/AuditEvent.js';
 import { generateToken } from '../middleware/auth.js';
+import { recordAuditEvent } from '../services/auditService.js';
 import { env } from '../config/env.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const MAX_FAILED_LOGINS = 5;
+const ACCOUNT_LOCK_MS = 15 * 60 * 1000; // 15 minutes
 
 async function issueRefreshToken(user, { clientType = 'web', deviceId = null, familyId = null } = {}) {
   const rawToken = RefreshToken.generateRawToken();
@@ -27,45 +38,37 @@ async function issueRefreshToken(user, { clientType = 'web', deviceId = null, fa
 
 /**
  * POST /api/auth/register
- * Register a new individual user account.
  */
 export async function register(req, res, next) {
   try {
     const { name, email, password } = req.body || {};
 
-    // Validate name
     if (!name || typeof name !== 'string' || name.trim().length < 2) {
       return res.status(400).json({
         error: 'Validation Error',
         message: 'Full name is required and must be at least 2 characters long.',
       });
     }
-
     if (name.trim().length > 70) {
       return res.status(400).json({
         error: 'Validation Error',
         message: 'Full name cannot exceed 70 characters.',
       });
     }
-
-    // Validate email
     if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim().toLowerCase())) {
       return res.status(400).json({
         error: 'Validation Error',
         message: 'Please provide a valid email address.',
       });
     }
-
     const cleanEmail = email.trim().toLowerCase();
 
-    // Validate password
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    if (!password || typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
       return res.status(400).json({
         error: 'Validation Error',
-        message: 'Password must be at least 6 characters long.',
+        message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`,
       });
     }
-
     if (password.length > 128) {
       return res.status(400).json({
         error: 'Validation Error',
@@ -73,7 +76,6 @@ export async function register(req, res, next) {
       });
     }
 
-    // Check if account already exists
     const existingUser = await User.findOne({ email: cleanEmail });
     if (existingUser) {
       return res.status(409).json({
@@ -82,12 +84,16 @@ export async function register(req, res, next) {
       });
     }
 
-    // Hash password and save new individual user
     const passwordHash = await User.hashPassword(password);
+    const verifyCode = String(crypto.randomInt(100000, 999999));
+
     const user = await User.create({
       name: name.trim(),
       email: cleanEmail,
       passwordHash,
+      isEmailVerified: false,
+      emailVerificationTokenHash: RefreshToken.hashToken(verifyCode),
+      emailVerificationExpiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
     });
 
     const clientType = req.body?.clientType === 'android' ? 'android' : 'web';
@@ -97,7 +103,14 @@ export async function register(req, res, next) {
       deviceId: req.body?.deviceId,
     });
 
-    res.status(201).json({
+    await recordAuditEvent({
+      userId: user._id,
+      eventType: 'REGISTER',
+      clientType,
+      deviceId: req.body?.deviceId,
+    });
+
+    const responseBody = {
       message: 'Account created successfully.',
       token,
       refreshToken,
@@ -105,9 +118,15 @@ export async function register(req, res, next) {
         id: user.id,
         name: user.name,
         email: user.email,
+        isEmailVerified: user.isEmailVerified,
         createdAt: user.createdAt,
       },
-    });
+    };
+    if (!env.isProduction) {
+      responseBody.devVerificationCode = verifyCode;
+    }
+
+    res.status(201).json(responseBody);
   } catch (error) {
     next(error);
   }
@@ -115,7 +134,6 @@ export async function register(req, res, next) {
 
 /**
  * POST /api/auth/login
- * Authenticate existing user with email and password.
  */
 export async function login(req, res, next) {
   try {
@@ -127,7 +145,6 @@ export async function login(req, res, next) {
         message: 'Email address is required.',
       });
     }
-
     if (!password || typeof password !== 'string') {
       return res.status(400).json({
         error: 'Validation Error',
@@ -137,6 +154,7 @@ export async function login(req, res, next) {
 
     const cleanEmail = email.trim().toLowerCase();
     const user = await User.findOne({ email: cleanEmail });
+    const effectiveClientType = clientType === 'android' ? 'android' : 'web';
 
     if (!user) {
       return res.status(401).json({
@@ -145,17 +163,65 @@ export async function login(req, res, next) {
       });
     }
 
+    // Brute-force lockout guard
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      await recordAuditEvent({
+        userId: user._id,
+        eventType: 'LOGIN_FAILED',
+        clientType: effectiveClientType,
+        deviceId: req.body?.deviceId,
+        outcome: 'blocked',
+      });
+      return res.status(429).json({
+        error: 'Account Temporarily Locked',
+        message: 'Too many failed login attempts. Please wait 15 minutes or reset your password.',
+      });
+    }
+
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      if (user.failedLoginAttempts >= MAX_FAILED_LOGINS) {
+        user.lockUntil = new Date(Date.now() + ACCOUNT_LOCK_MS);
+      }
+      await user.save();
+      await recordAuditEvent({
+        userId: user._id,
+        eventType: 'LOGIN_FAILED',
+        clientType: effectiveClientType,
+        deviceId: req.body?.deviceId,
+        outcome: 'failed',
+      });
       return res.status(401).json({
         error: 'Unauthorized',
         message: 'Invalid email or password. Please verify your credentials and try again.',
       });
     }
 
-    const effectiveClientType = clientType === 'android' ? 'android' : 'web';
+    // Reset lockout counters and transparently migrate legacy bcrypt hashes to scrypt
+    let needsSave = false;
+    if (user.failedLoginAttempts > 0 || user.lockUntil) {
+      user.failedLoginAttempts = 0;
+      user.lockUntil = null;
+      needsSave = true;
+    }
+    if (user.needsPasswordRehash()) {
+      user.passwordHash = await User.hashPassword(password);
+      needsSave = true;
+    }
+    if (needsSave) {
+      await user.save();
+    }
+
     const token = generateToken(user, { clientType: effectiveClientType });
     const refreshToken = await issueRefreshToken(user, {
+      clientType: effectiveClientType,
+      deviceId: req.body?.deviceId,
+    });
+
+    await recordAuditEvent({
+      userId: user._id,
+      eventType: 'LOGIN_SUCCESS',
       clientType: effectiveClientType,
       deviceId: req.body?.deviceId,
     });
@@ -168,6 +234,7 @@ export async function login(req, res, next) {
         id: user.id,
         name: user.name,
         email: user.email,
+        isEmailVerified: Boolean(user.isEmailVerified),
         createdAt: user.createdAt,
       },
     });
@@ -178,7 +245,6 @@ export async function login(req, res, next) {
 
 /**
  * GET /api/auth/me
- * Retrieve profile of authenticated user.
  */
 export async function getMe(req, res, next) {
   try {
@@ -195,6 +261,7 @@ export async function getMe(req, res, next) {
         id: user.id,
         name: user.name,
         email: user.email,
+        isEmailVerified: Boolean(user.isEmailVerified),
         createdAt: user.createdAt,
       },
     });
@@ -204,9 +271,206 @@ export async function getMe(req, res, next) {
 }
 
 /**
+ * POST /api/auth/verify-email
+ */
+export async function verifyEmail(req, res, next) {
+  try {
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    if (!code) {
+      return res.status(400).json({ error: 'Validation Error', message: 'Verification code is required.' });
+    }
+    const user = await User.findOne({
+      _id: req.user.id,
+      emailVerificationTokenHash: RefreshToken.hashToken(code),
+      emailVerificationExpiresAt: { $gt: new Date() },
+    });
+    if (!user) {
+      return res.status(400).json({
+        error: 'Invalid Verification Code',
+        message: 'The verification code is invalid or has expired.',
+      });
+    }
+    user.isEmailVerified = true;
+    user.emailVerificationTokenHash = null;
+    user.emailVerificationExpiresAt = null;
+    await user.save();
+
+    await recordAuditEvent({
+      userId: user._id,
+      eventType: 'EMAIL_VERIFIED',
+      clientType: req.user.clientType || 'unknown',
+    });
+
+    res.status(200).json({ status: 'ok', message: 'Email address verified successfully.', isEmailVerified: true });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/auth/resend-verification
+ */
+export async function resendVerification(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: 'Not Found', message: 'User not found.' });
+    }
+    if (user.isEmailVerified) {
+      return res.status(200).json({ status: 'ok', message: 'Email is already verified.', isEmailVerified: true });
+    }
+    const verifyCode = String(crypto.randomInt(100000, 999999));
+    user.emailVerificationTokenHash = RefreshToken.hashToken(verifyCode);
+    user.emailVerificationExpiresAt = new Date(Date.now() + EMAIL_VERIFY_TTL_MS);
+    await user.save();
+
+    const body = { status: 'ok', message: 'A new email verification code has been prepared.' };
+    if (!env.isProduction) {
+      body.devVerificationCode = verifyCode;
+    }
+    res.status(200).json(body);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/auth/sessions
+ * Lists active, non-revoked device/session families for the authenticated user.
+ */
+export async function listSessions(req, res, next) {
+  try {
+    const tokens = await RefreshToken.find({
+      userId: req.user.id,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.status(200).json({
+      sessions: tokens.map((t) => ({
+        familyId: t.familyId,
+        deviceId: t.deviceId || 'browser-session',
+        clientType: t.clientType,
+        createdAt: t.createdAt,
+        expiresAt: t.expiresAt,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * DELETE /api/auth/sessions/:familyId
+ * Revokes a single active device/session family belonging strictly to req.user.id.
+ */
+export async function revokeSession(req, res, next) {
+  try {
+    const { familyId } = req.params;
+    if (!familyId || typeof familyId !== 'string' || familyId.length > 100) {
+      return res.status(400).json({ error: 'Validation Error', message: 'Valid session familyId is required.' });
+    }
+
+    const result = await RefreshToken.updateMany(
+      { userId: req.user.id, familyId, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: 'Not Found', message: 'Active session not found.' });
+    }
+
+    await recordAuditEvent({
+      userId: req.user.id,
+      eventType: 'SESSION_REVOKED',
+      clientType: req.user.clientType || 'unknown',
+    });
+
+    res.status(200).json({ status: 'ok', message: 'Session revoked successfully.', familyId });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/auth/logout-all
+ * Revokes all active sessions across every device and increments mobileTokenVersion.
+ */
+export async function logoutAllSessions(req, res, next) {
+  try {
+    await Promise.all([
+      RefreshToken.updateMany(
+        { userId: req.user.id, revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      ),
+      User.updateOne({ _id: req.user.id }, { $inc: { mobileTokenVersion: 1 } }),
+    ]);
+
+    await recordAuditEvent({
+      userId: req.user.id,
+      eventType: 'LOGOUT_ALL',
+      clientType: req.user.clientType || 'unknown',
+    });
+
+    res.status(200).json({ status: 'ok', message: 'All active sessions have been revoked.' });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * DELETE /api/auth/account
+ * Permanently deletes the authenticated user's account and ALL associated financial data.
+ * Requires explicit password reauthentication.
+ */
+export async function deleteAccount(req, res, next) {
+  try {
+    const password = req.body?.password;
+    if (typeof password !== 'string' || !password) {
+      return res.status(400).json({
+        error: 'Validation Error',
+        message: 'Current password is required to confirm permanent account deletion.',
+      });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: 'Not Found', message: 'Account not found.' });
+    }
+
+    const valid = await user.comparePassword(password);
+    if (!valid) {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: 'Reauthentication failed. Incorrect password.',
+      });
+    }
+
+    const userId = user._id;
+    await Promise.all([
+      Expense.deleteMany({ userId }),
+      MonthlyBudget.deleteMany({ userId }),
+      Goal.deleteMany({ userId }),
+      Subscription.deleteMany({ userId }),
+      RefreshToken.deleteMany({ userId }),
+      MobileDevice.deleteMany({ userId }),
+      AuditEvent.deleteMany({ userId }),
+      User.deleteOne({ _id: userId }),
+    ]);
+
+    res.status(200).json({
+      status: 'ok',
+      message: 'Account and all associated cloud financial records have been permanently deleted.',
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
  * POST /api/auth/refresh
- * Rotates a valid refresh token into a fresh access token + refresh token pair.
- * Implements reuse detection: replaying a revoked token revokes the entire token family.
  */
 export async function refreshSession(req, res, next) {
   try {
@@ -228,12 +492,18 @@ export async function refreshSession(req, res, next) {
       });
     }
 
-    // Reuse detection: if an already-revoked token is replayed, compromise is suspected -> revoke whole family
     if (stored.revokedAt) {
       await RefreshToken.updateMany(
         { familyId: stored.familyId, revokedAt: null },
         { $set: { revokedAt: new Date() } }
       );
+      await recordAuditEvent({
+        userId: stored.userId,
+        eventType: 'TOKEN_REUSE_DETECTED',
+        clientType: stored.clientType,
+        deviceId: stored.deviceId,
+        outcome: 'blocked',
+      });
       return res.status(401).json({
         error: 'Token Reuse Detected',
         message: 'Session invalidated for security. Please log in again.',
@@ -255,7 +525,6 @@ export async function refreshSession(req, res, next) {
       });
     }
 
-    // Issue replacement refresh token in the same family and atomically revoke the old token
     const newRawRefreshToken = RefreshToken.generateRawToken();
     const newTokenHash = RefreshToken.hashToken(newRawRefreshToken);
 
@@ -292,7 +561,6 @@ export async function refreshSession(req, res, next) {
 
 /**
  * POST /api/auth/logout
- * Revokes the provided refresh token cleanly.
  */
 export async function logout(req, res, next) {
   try {
@@ -316,7 +584,6 @@ export async function logout(req, res, next) {
 
 /**
  * POST /api/auth/forgot-password
- * Generates a short-lived hashed password reset code without leaking account existence.
  */
 export async function forgotPassword(req, res, next) {
   try {
@@ -345,7 +612,6 @@ export async function forgotPassword(req, res, next) {
       status: 'ok',
       message: genericMessage,
     };
-    // Expose reset code strictly in non-production environments for automated/local verification
     if (!env.isProduction) {
       responseBody.devResetCode = resetCode;
     }
@@ -358,7 +624,6 @@ export async function forgotPassword(req, res, next) {
 
 /**
  * POST /api/auth/reset-password
- * Verifies reset code, updates password hash, and revokes all active refresh & mobile tokens.
  */
 export async function resetPassword(req, res, next) {
   try {
@@ -366,10 +631,17 @@ export async function resetPassword(req, res, next) {
     const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
     const newPassword = req.body?.newPassword;
 
-    if (!email || !EMAIL_REGEX.test(email) || !code || typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 128) {
+    if (
+      !email ||
+      !EMAIL_REGEX.test(email) ||
+      !code ||
+      typeof newPassword !== 'string' ||
+      newPassword.length < MIN_PASSWORD_LENGTH ||
+      newPassword.length > 128
+    ) {
       return res.status(400).json({
         error: 'Validation Error',
-        message: 'Valid email, reset code, and new password (6-128 chars) are required.',
+        message: `Valid email, reset code, and new password (${MIN_PASSWORD_LENGTH}-128 chars) are required.`,
       });
     }
 
@@ -390,14 +662,21 @@ export async function resetPassword(req, res, next) {
     user.passwordHash = await User.hashPassword(newPassword);
     user.passwordResetTokenHash = null;
     user.passwordResetExpiresAt = null;
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
     user.mobileTokenVersion = (user.mobileTokenVersion || 0) + 1;
     await user.save();
 
-    // Revoke all refresh tokens across all devices on password reset
     await RefreshToken.updateMany(
       { userId: user._id, revokedAt: null },
       { $set: { revokedAt: new Date() } }
     );
+
+    await recordAuditEvent({
+      userId: user._id,
+      eventType: 'PASSWORD_RESET',
+      clientType: 'unknown',
+    });
 
     res.status(200).json({
       status: 'ok',

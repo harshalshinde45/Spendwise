@@ -25,4 +25,7 @@ interface PendingDetectionDao {
 
     @Query("UPDATE pending_detections SET status = :status WHERE userId = :userId AND id = :id")
     suspend fun updateStatus(userId: String, id: String, status: String)
+
+    @Query("DELETE FROM pending_detections WHERE userId = :userId")
+    suspend fun deleteAllForUser(userId: String)
 }

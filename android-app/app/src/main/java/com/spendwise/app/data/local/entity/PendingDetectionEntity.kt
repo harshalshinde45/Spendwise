@@ -40,6 +40,7 @@ data class PendingDetectionEntity(
     val rawSender: String,
     val detectionSource: String = "sms", // sms | notification
     val possibleDuplicate: Boolean = false,
+    val confidenceScore: Double = 0.9,
     val status: String = DetectionStatus.PENDING,
     val detectedAt: Long = System.currentTimeMillis()
 )

@@ -1,9 +1,12 @@
 package com.spendwise.app.data.remote
 
+import okhttp3.ResponseBody
 import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -22,6 +25,18 @@ interface SpendWiseApi {
 
     @POST("auth/logout")
     suspend fun logout(@Body request: LogoutRequest): Response<GenericStatusResponse>
+
+    @POST("auth/logout-all")
+    suspend fun logoutAllSessions(): Response<GenericStatusResponse>
+
+    @GET("auth/sessions")
+    suspend fun listSessions(): Response<SessionsListResponse>
+
+    @DELETE("auth/sessions/{familyId}")
+    suspend fun revokeSession(@Path("familyId") familyId: String): Response<GenericStatusResponse>
+
+    @HTTP(method = "DELETE", path = "auth/account", hasBody = true)
+    suspend fun deleteAccount(@Body request: DeleteAccountRequest): Response<GenericStatusResponse>
 
     @POST("auth/forgot-password")
     suspend fun forgotPassword(@Body request: ForgotPasswordRequest): Response<ForgotPasswordResponse>
@@ -43,6 +58,24 @@ interface SpendWiseApi {
         @Path("month") month: String,
         @Body request: BudgetPutRequest
     ): Response<BudgetDto>
+
+    @GET("goals")
+    suspend fun getGoals(): Response<List<GoalDto>>
+
+    @POST("goals/sync")
+    suspend fun syncGoals(@Body request: SyncGoalsRequest): Response<SyncGoalsResponse>
+
+    @GET("subscriptions")
+    suspend fun getSubscriptions(): Response<List<SubscriptionDto>>
+
+    @POST("subscriptions/sync")
+    suspend fun syncSubscriptions(@Body request: SyncSubscriptionsRequest): Response<SyncSubscriptionsResponse>
+
+    @GET("privacy/export")
+    suspend fun exportPrivacyData(): Response<ResponseBody>
+
+    @GET("privacy/audit-log")
+    suspend fun getAuditLog(): Response<AuditLogResponse>
 
     @POST("ai/insights")
     suspend fun getAiInsights(@Body request: AiInsightsRequest): Response<AiInsightsResponse>

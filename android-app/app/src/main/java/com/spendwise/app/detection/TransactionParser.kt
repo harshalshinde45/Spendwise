@@ -16,7 +16,8 @@ data class ExtractedTransaction(
     val transactionReference: String?,
     val fingerprint: String,
     val rawSender: String,
-    val date: String // YYYY-MM-DD
+    val date: String, // YYYY-MM-DD
+    val confidenceScore: Double = 0.85
 )
 
 object TransactionParser {
@@ -25,11 +26,11 @@ object TransactionParser {
     private val REF_REGEX = Regex("(?i)(?:upi\\s*ref(?:erence)?(?:\\s*no)?|ref\\s*(?:no|num)?|utr|txn\\s*(?:id|no)?)[:\\s]*([A-Za-z0-9]{6,25})")
 
     private val MERCHANT_PATTERNS = listOf(
-        Regex("(?i)\\b(?:paid|transferred|sent|payment)\\s+to\\s+([A-Za-z0-9\\s&.\\-_@]{2,35}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\s+from|\\s+using|\\.|,|$|\\n)"),
-        Regex("(?i)\\bto\\s+([A-Za-z0-9\\s&.\\-_@]{2,35}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\s+from|\\s+using|\\.|,|$|\\n)"),
-        Regex("(?i)\\bfrom\\s+([A-Za-z0-9\\s&.\\-_@]{2,35}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\.|,|$|\\n)"),
-        Regex("(?i)\\bat\\s+([A-Za-z0-9\\s&.\\-_]{2,35}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\.|,|$|\\n)"),
-        Regex("(?i)\\binfo[\\s:*]+([A-Za-z0-9\\s&.\\-_]{2,35}?)(?:\\s+on|\\s+ref|\\.|,|$)"),
+        Regex("(?i)\\b(?:paid|transferred|sent|payment)\\s+to\\s+([A-Za-z0-9\\s&.\\-_@*/]{2,40}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\s+from|\\s+using|\\.|,|$|\\n)"),
+        Regex("(?i)\\bto\\s+([A-Za-z0-9\\s&.\\-_@*/]{2,40}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\s+from|\\s+using|\\.|,|$|\\n)"),
+        Regex("(?i)\\bfrom\\s+([A-Za-z0-9\\s&.\\-_@*/]{2,40}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\.|,|$|\\n)"),
+        Regex("(?i)\\bat\\s+([A-Za-z0-9\\s&.\\-_*/]{2,40}?)(?:\\s+on|\\s+ref|\\s+via|\\s+avl|\\s+upi|\\.|,|$|\\n)"),
+        Regex("(?i)\\binfo[\\s:*]+([A-Za-z0-9\\s&.\\-_*/]{2,40}?)(?:\\s+on|\\s+ref|\\.|,|$)"),
         Regex("(?i)\\bvpa\\s+([A-Za-z0-9.\\-_]+@[A-Za-z0-9]+)")
     )
 
@@ -199,6 +200,7 @@ object TransactionParser {
         val transactionReference = REF_REGEX.find(body)?.groupValues?.get(1)?.trim()
 
         var merchant = ""
+        var usedGenericMerchantFallback = false
         for (pattern in MERCHANT_PATTERNS) {
             val candidate = pattern.find(body)?.groupValues?.get(1)?.trim().orEmpty()
             if (isValidMerchantCandidate(candidate)) {
@@ -210,15 +212,19 @@ object TransactionParser {
             merchant = merchantHint.trim()
         }
         if (merchant.isBlank()) {
+            usedGenericMerchantFallback = true
             merchant = when {
                 type == "cash_withdrawal" -> "ATM Cash Withdrawal"
                 type == "refund" -> "Merchant Refund"
                 paymentMethod == "UPI" -> "UPI Payment"
                 else -> sender.replace(Regex("^[A-Z]{2}-"), "").ifBlank { "Bank Transfer" }
             }
+        } else {
+            merchant = normalizeMerchant(merchant)
         }
 
-        val dateString = extractDateFromBody(body) ?: formatDateString(receivedTimestampMs)
+        val extractedDate = extractDateFromBody(body)
+        val dateString = extractedDate ?: formatDateString(receivedTimestampMs)
         val category = guessCategory(merchant)
         val bank = resolveBankName(sender, body)
         val fingerprint = FingerprintGenerator.generate(
@@ -229,6 +235,13 @@ object TransactionParser {
             date = dateString,
             rawSender = sender
         )
+
+        var confidence = 0.50
+        if (!transactionReference.isNullOrBlank()) confidence += 0.20
+        if (!usedGenericMerchantFallback) confidence += 0.15
+        if (bank != "Bank" && bank != "USER-SHARE") confidence += 0.08
+        if (extractedDate != null) confidence += 0.06
+        confidence = confidence.coerceIn(0.50, 0.99)
 
         return ExtractedTransaction(
             amountPaise = amountPaise,
@@ -241,8 +254,39 @@ object TransactionParser {
             transactionReference = transactionReference,
             fingerprint = fingerprint,
             rawSender = sender.trim().uppercase().take(20),
-            date = dateString
+            date = dateString,
+            confidenceScore = confidence
         )
+    }
+
+    /**
+     * Normalizes raw bank gateway merchant strings into clean commercial names.
+     */
+    fun normalizeMerchant(raw: String): String {
+        val cleaned = raw
+            .replace(Regex("(?i)^(?:razorpay|rzp|payu|billdesk|cashfree|ccavenue|upi|imps|neft)[\\s/*\\-:]+"), "")
+            .replace(Regex("[*#]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        val lower = cleaned.lowercase()
+        return when {
+            lower.contains("swiggy") && lower.contains("instamart") -> "Swiggy Instamart"
+            lower.contains("swiggy") -> "Swiggy"
+            lower.contains("zomato") -> "Zomato"
+            lower.contains("blinkit") -> "Blinkit"
+            lower.contains("zepto") -> "Zepto"
+            lower.contains("amzn") || lower.contains("amazon") -> "Amazon"
+            lower.contains("flipkart") -> "Flipkart"
+            lower.contains("uber") -> "Uber"
+            lower.contains("ola") && !lower.contains("chocolate") -> "Ola"
+            lower.contains("netflix") -> "Netflix"
+            lower.contains("spotify") -> "Spotify"
+            lower.contains("jiofiber") -> "JioFiber"
+            lower.contains("airtel") -> "Airtel"
+            lower.contains("starbucks") -> "Starbucks"
+            lower.contains("bookmyshow") -> "BookMyShow"
+            else -> cleaned.ifBlank { raw.trim() }
+        }
     }
 
     private fun isValidMerchantCandidate(name: String): Boolean {

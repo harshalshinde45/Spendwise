@@ -9,6 +9,12 @@ const goalSchema = new mongoose.Schema(
       required: [true, 'userId is required'],
       index: true,
     },
+    clientId: {
+      type: String,
+      trim: true,
+      maxlength: 64,
+      default: null,
+    },
     name: {
       type: String,
       required: [true, 'Goal name is required'],
@@ -80,5 +86,9 @@ const goalSchema = new mongoose.Schema(
 );
 
 goalSchema.index({ userId: 1, createdAt: -1 });
+goalSchema.index(
+  { userId: 1, clientId: 1 },
+  { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } }
+);
 
 export const Goal = mongoose.models.Goal || mongoose.model('Goal', goalSchema);

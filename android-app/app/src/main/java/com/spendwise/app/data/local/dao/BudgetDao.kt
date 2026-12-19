@@ -31,4 +31,7 @@ interface BudgetDao {
 
     @Query("UPDATE budgets SET syncStatus = :status WHERE userId = :userId AND month = :month")
     suspend fun updateSyncStatus(userId: String, month: String, status: String)
+
+    @Query("DELETE FROM budgets WHERE userId = :userId")
+    suspend fun deleteAllForUser(userId: String)
 }

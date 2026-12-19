@@ -10,8 +10,11 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import migrationRoutes from './routes/migrationRoutes.js';
 import healthRoutes from './routes/healthRoutes.js';
 import goalRoutes from './routes/goalRoutes.js';
+import subscriptionRoutes from './routes/subscriptionRoutes.js';
+import privacyRoutes from './routes/privacyRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
 import mobileRoutes from './routes/mobileRoutes.js';
+import { noSqlSanitizer } from './middleware/sanitize.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -110,8 +113,9 @@ export function createApp() {
     },
   });
 
-  // 5. Global Request Body Limit (Strict 50kb for standard JSON endpoints to prevent DoS)
+  // 5. Global Request Body Limit + NoSQL Operator & Prototype Pollution Sanitizer
   app.use(express.json({ limit: '50kb' }));
+  app.use(noSqlSanitizer);
 
   // Root Welcome Endpoint
   app.get('/', (req, res) => {
@@ -131,6 +135,8 @@ export function createApp() {
   app.use('/api/budgets', apiLimiter, budgetRoutes);
   app.use('/api/analytics', apiLimiter, analyticsRoutes);
   app.use('/api/goals', apiLimiter, goalRoutes);
+  app.use('/api/subscriptions', apiLimiter, subscriptionRoutes);
+  app.use('/api/privacy', apiLimiter, privacyRoutes);
   app.use('/api/ai', aiRoutes);
   app.use('/api/mobile', apiLimiter, mobileRoutes);
   app.use('/api', apiLimiter, migrationRoutes);

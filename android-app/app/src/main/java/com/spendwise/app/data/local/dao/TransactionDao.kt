@@ -73,6 +73,9 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE userId = :userId AND clientId = :clientId")
     suspend fun hardDelete(userId: String, clientId: String)
 
+    @Query("DELETE FROM transactions WHERE userId = :userId")
+    suspend fun deleteAllForUser(userId: String)
+
     @Query(
         "UPDATE transactions SET syncStatus = :status, serverId = COALESCE(:serverId, serverId) " +
             "WHERE userId = :userId AND clientId = :clientId"

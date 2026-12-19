@@ -74,6 +74,13 @@ fun SettingsScreen(
     onUpdateBackendUrl: (String) -> Unit,
     onSyncNow: () -> Unit,
     onOpenReview: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    onOpenNotificationsCenter: () -> Unit,
+    onOpenPrivacyCenter: () -> Unit,
+    onOpenSecuritySettings: () -> Unit,
+    onOpenSyncManagement: () -> Unit,
+    onOpenAccountManagement: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -260,6 +267,46 @@ fun SettingsScreen(
                                     modifier = Modifier.padding(10.dp)
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            // Hub Navigation to Dedicated Privacy, Security, Sync, Notifications & Account Screens
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Control Centers", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onOpenPrivacyCenter, modifier = Modifier.weight(1f)) {
+                                Text("Privacy Center")
+                            }
+                            OutlinedButton(onClick = onOpenSecuritySettings, modifier = Modifier.weight(1f)) {
+                                Text("Security & Lock")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onOpenSyncManagement, modifier = Modifier.weight(1f)) {
+                                Text("Sync Manager")
+                            }
+                            OutlinedButton(onClick = onOpenAccountManagement, modifier = Modifier.weight(1f)) {
+                                Text("Account & Data")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onOpenNotificationsCenter, modifier = Modifier.weight(1f)) {
+                                Text("Alerts Center")
+                            }
+                            OutlinedButton(onClick = onOpenGoals, modifier = Modifier.weight(1f)) {
+                                Text("Savings Goals")
+                            }
+                        }
+                        OutlinedButton(onClick = onOpenSubscriptions, modifier = Modifier.fillMaxWidth()) {
+                            Text("Subscriptions & Recurring Bills")
                         }
                     }
                 }

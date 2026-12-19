@@ -36,6 +36,26 @@ data class BudgetAlertEvent(
     val isCritical: Boolean
 )
 
+data class MerchantSummary(
+    val merchant: String,
+    val spentPaise: Long,
+    val count: Int,
+    val avgTicketPaise: Long
+)
+
+data class BehavioralPattern(
+    val title: String,
+    val detail: String
+)
+
+data class AffordabilityResult(
+    val requestedPaise: Long,
+    val canAffordWithinBudget: Boolean?,
+    val remainingAfterPaise: Long,
+    val newDailySafeAllowancePaise: Long,
+    val summary: String
+)
+
 data class FinancialSnapshot(
     val month: String,
     val totalIncomePaise: Long,
@@ -54,6 +74,8 @@ data class FinancialSnapshot(
     val projectedMonthEndPaise: Long,
     val estimatedExhaustionDay: Int?,
     val categoryBreakdown: List<CategoryBreakdownItem>,
+    val topMerchants: List<MerchantSummary>,
+    val behavioralPatterns: List<BehavioralPattern>,
     val dailySeries: List<DailyPoint>,
     val weeklySeries: List<WeeklyPoint>,
     val unusualExpenses: List<TransactionEntity>,
@@ -211,6 +233,24 @@ object FinancialIntelligenceEngine {
         // Outlier / unusual spending detection (>= 2.5x median and >= ₹1,000)
         val unusualExpenses = detectUnusualTransactions(outgoingTxns)
 
+        // Merchant-level breakdown
+        val topMerchants = outgoingTxns
+            .groupBy { (it.merchant ?: it.description).ifBlank { it.category }.trim() }
+            .map { (merch, list) ->
+                val total = list.sumOf { it.amountPaise }
+                MerchantSummary(
+                    merchant = merch,
+                    spentPaise = total,
+                    count = list.size,
+                    avgTicketPaise = total / list.size.coerceAtLeast(1)
+                )
+            }
+            .sortedByDescending { it.spentPaise }
+            .take(6)
+
+        // Constructive behavioral intelligence (small-purchase frequency & weekend spending pace)
+        val behavioralPatterns = detectBehavioralPatterns(outgoingTxns)
+
         // Triggered budget threshold alerts
         val triggeredAlerts = evaluateBudgetAlerts(
             utilizationPercent = utilizationPercent,
@@ -251,6 +291,8 @@ object FinancialIntelligenceEngine {
             projectedMonthEndPaise = projectedMonthEndPaise,
             estimatedExhaustionDay = estimatedExhaustionDay,
             categoryBreakdown = categoryBreakdown,
+            topMerchants = topMerchants,
+            behavioralPatterns = behavioralPatterns,
             dailySeries = dailySeries,
             weeklySeries = weeklySeries,
             unusualExpenses = unusualExpenses,
@@ -270,6 +312,78 @@ object FinancialIntelligenceEngine {
         if (median <= 0) return emptyList()
         return outgoing.filter { it.amountPaise >= (median * 2.5).toLong() && it.amountPaise >= 100_000L }
             .sortedByDescending { it.amountPaise }
+    }
+
+    fun detectBehavioralPatterns(outgoing: List<TransactionEntity>): List<BehavioralPattern> {
+        val patterns = mutableListOf<BehavioralPattern>()
+        val smallTxns = outgoing.filter { it.amountPaise in 1L..30_000L } // <= ₹300
+        if (smallTxns.size >= 5) {
+            val totalSmall = smallTxns.sumOf { it.amountPaise }
+            patterns.add(
+                BehavioralPattern(
+                    title = "Frequent Small Purchases",
+                    detail = "${smallTxns.size} purchases under ₹300 added up to ${formatMoney(totalSmall)} this month."
+                )
+            )
+        }
+
+        val weekendTotals = mutableMapOf<String, Long>()
+        val weekdayTotals = mutableMapOf<String, Long>()
+        for (txn in outgoing) {
+            val d = runCatching { LocalDate.parse(txn.date) }.getOrNull() ?: continue
+            val isWeekend = d.dayOfWeek.value >= 6
+            if (isWeekend) {
+                weekendTotals[txn.date] = (weekendTotals[txn.date] ?: 0L) + txn.amountPaise
+            } else {
+                weekdayTotals[txn.date] = (weekdayTotals[txn.date] ?: 0L) + txn.amountPaise
+            }
+        }
+        if (weekendTotals.isNotEmpty() && weekdayTotals.isNotEmpty()) {
+            val avgWeekend = weekendTotals.values.sum() / weekendTotals.size
+            val avgWeekday = weekdayTotals.values.sum() / weekdayTotals.size
+            if (avgWeekday > 0 && avgWeekend >= (avgWeekday * 1.4).toLong()) {
+                patterns.add(
+                    BehavioralPattern(
+                        title = "Higher Weekend Spending",
+                        detail = "Weekend days average ${formatMoney(avgWeekend)}/day compared to ${formatMoney(avgWeekday)}/day on weekdays."
+                    )
+                )
+            }
+        }
+        return patterns
+    }
+
+    fun evaluateAffordability(
+        requestedPaise: Long,
+        snapshot: FinancialSnapshot,
+        currencyCode: String = "INR"
+    ): AffordabilityResult {
+        if (snapshot.monthlyBudgetPaise <= 0L) {
+            return AffordabilityResult(
+                requestedPaise = requestedPaise,
+                canAffordWithinBudget = null,
+                remainingAfterPaise = 0L,
+                newDailySafeAllowancePaise = 0L,
+                summary = "No monthly budget is configured yet for ${snapshot.month}. Your current net cashflow is ${formatMoney(snapshot.netSavingsPaise, currencyCode)}."
+            )
+        }
+        val remainingAfter = snapshot.remainingBudgetPaise - requestedPaise
+        val fits = remainingAfter >= 0L
+        val newDaily = if (fits && snapshot.daysRemaining > 0) {
+            (remainingAfter.toDouble() / snapshot.daysRemaining.toDouble()).roundToLong()
+        } else 0L
+        val msg = if (fits) {
+            "Yes — ${formatMoney(requestedPaise, currencyCode)} fits within your ${snapshot.month} budget. You would still have ${formatMoney(remainingAfter, currencyCode)} remaining (${formatMoney(newDaily, currencyCode)}/day across ${snapshot.daysRemaining} days)."
+        } else {
+            "This purchase would exceed your ${snapshot.month} budget by ${formatMoney(abs(remainingAfter), currencyCode)}. Consider deferring it or trimming discretionary categories."
+        }
+        return AffordabilityResult(
+            requestedPaise = requestedPaise,
+            canAffordWithinBudget = fits,
+            remainingAfterPaise = remainingAfter,
+            newDailySafeAllowancePaise = newDaily,
+            summary = msg
+        )
     }
 
     fun evaluateBudgetAlerts(

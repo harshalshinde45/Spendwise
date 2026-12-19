@@ -101,4 +101,33 @@ class FinancialIntelligenceEngineTest {
         assertFalse(snap.unusualExpenses.isEmpty())
         assertEquals("Headphones", snap.unusualExpenses.first().description)
     }
+
+    @Test
+    fun evaluatesMerchantLeaderboardBehavioralPatternsAndAffordability() {
+        val txns = listOf(
+            TransactionEntity(userId = "u1", amountPaise = 15_000L, type = TransactionType.EXPENSE, category = "Food", date = "2026-12-01", merchant = "Chai Point"),
+            TransactionEntity(userId = "u1", amountPaise = 15_000L, type = TransactionType.EXPENSE, category = "Food", date = "2026-12-02", merchant = "Chai Point"),
+            TransactionEntity(userId = "u1", amountPaise = 20_000L, type = TransactionType.EXPENSE, category = "Food", date = "2026-12-03", merchant = "Swiggy"),
+            TransactionEntity(userId = "u1", amountPaise = 25_000L, type = TransactionType.EXPENSE, category = "Food", date = "2026-12-04", merchant = "Swiggy"),
+            TransactionEntity(userId = "u1", amountPaise = 25_000L, type = TransactionType.EXPENSE, category = "Food", date = "2026-12-05", merchant = "Swiggy")
+        )
+        val snap = FinancialIntelligenceEngine.analyzeMonth(
+            month = "2026-12",
+            transactions = txns,
+            monthlyBudgetPaise = 500_000L, // ₹5,000 budget, ₹1,000 spent -> ₹4,000 remaining
+            today = LocalDate.of(2026, 12, 22) // 10 days remaining
+        )
+
+        assertEquals("Swiggy", snap.topMerchants.first().merchant)
+        assertEquals(70_000L, snap.topMerchants.first().spentPaise)
+        assertTrue(snap.behavioralPatterns.any { it.title == "Frequent Small Purchases" })
+
+        val affordable = FinancialIntelligenceEngine.evaluateAffordability(200_000L, snap)
+        assertEquals(true, affordable.canAffordWithinBudget)
+        assertEquals(200_000L, affordable.remainingAfterPaise)
+        assertEquals(20_000L, affordable.newDailySafeAllowancePaise)
+
+        val unaffordable = FinancialIntelligenceEngine.evaluateAffordability(600_000L, snap)
+        assertEquals(false, unaffordable.canAffordWithinBudget)
+    }
 }

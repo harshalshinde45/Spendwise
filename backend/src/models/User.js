@@ -1,5 +1,13 @@
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+
+const scryptAsync = promisify(crypto.scrypt);
+const SCRYPT_N = 16384;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_KEYLEN = 64;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -24,6 +32,26 @@ const userSchema = new mongoose.Schema(
     passwordHash: {
       type: String,
       required: [true, 'Password hash is required'],
+    },
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    emailVerificationTokenHash: {
+      type: String,
+      default: null,
+    },
+    emailVerificationExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+    },
+    lockUntil: {
+      type: Date,
+      default: null,
     },
     mobileTokenVersion: {
       type: Number,
@@ -57,6 +85,10 @@ const userSchema = new mongoose.Schema(
         delete ret.passwordHash;
         delete ret.passwordResetTokenHash;
         delete ret.passwordResetExpiresAt;
+        delete ret.emailVerificationTokenHash;
+        delete ret.emailVerificationExpiresAt;
+        delete ret.failedLoginAttempts;
+        delete ret.lockUntil;
         return ret;
       },
     },
@@ -69,21 +101,55 @@ const userSchema = new mongoose.Schema(
         delete ret.passwordHash;
         delete ret.passwordResetTokenHash;
         delete ret.passwordResetExpiresAt;
+        delete ret.emailVerificationTokenHash;
+        delete ret.emailVerificationExpiresAt;
+        delete ret.failedLoginAttempts;
+        delete ret.lockUntil;
         return ret;
       },
     },
   }
 );
 
-// Method to verify candidate password
+/**
+ * Verifies candidate password against memory-hard scrypt format (`scrypt$N$r$p$salt$hash`)
+ * or transparently falls back to legacy bcrypt hashes for backward compatibility.
+ */
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (typeof candidatePassword !== 'string' || !this.passwordHash) return false;
+
+  if (this.passwordHash.startsWith('scrypt$')) {
+    const parts = this.passwordHash.split('$');
+    if (parts.length !== 6) return false;
+    const [, nStr, rStr, pStr, saltHex, hashHex] = parts;
+    const derived = await scryptAsync(candidatePassword, Buffer.from(saltHex, 'hex'), SCRYPT_KEYLEN, {
+      N: Number(nStr),
+      r: Number(rStr),
+      p: Number(pStr),
+    });
+    const expected = Buffer.from(hashHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  }
+
   return bcrypt.compare(candidatePassword, this.passwordHash);
 };
 
-// Static helper to hash passwords
+userSchema.methods.needsPasswordRehash = function () {
+  return !this.passwordHash?.startsWith('scrypt$');
+};
+
+/**
+ * Memory-hard password hashing using Node native crypto.scrypt (N=16384, r=8, p=1, 64-byte key).
+ */
 userSchema.statics.hashPassword = async function (plainPassword) {
-  const salt = await bcrypt.genSalt(10);
-  return bcrypt.hash(plainPassword, salt);
+  const salt = crypto.randomBytes(16);
+  const derived = await scryptAsync(plainPassword, salt, SCRYPT_KEYLEN, {
+    N: SCRYPT_N,
+    r: SCRYPT_R,
+    p: SCRYPT_P,
+  });
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString('hex')}$${derived.toString('hex')}`;
 };
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);

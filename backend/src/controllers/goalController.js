@@ -173,3 +173,67 @@ export async function contributeToGoal(req, res, next) {
     next(error);
   }
 }
+
+/**
+ * POST /api/goals/sync
+ * Idempotent offline-first batch sync for Android Savings Goals.
+ */
+export async function syncGoals(req, res, next) {
+  try {
+    const upserts = Array.isArray(req.body?.upserts) ? req.body.upserts.slice(0, 100) : [];
+    const deletes = Array.isArray(req.body?.deletes) ? req.body.deletes.slice(0, 100) : [];
+    const userId = req.user.id;
+
+    const synced = [];
+    for (const raw of upserts) {
+      const name = typeof raw?.name === 'string' ? raw.name.trim() : '';
+      const targetPaise = Number(raw?.targetPaise);
+      if (!name || !Number.isInteger(targetPaise) || targetPaise < 100) continue;
+
+      const savedPaise = Number.isInteger(Number(raw?.savedPaise)) ? Math.max(0, Number(raw.savedPaise)) : 0;
+      const clientId = typeof raw?.clientId === 'string' && raw.clientId.trim() ? raw.clientId.trim().slice(0, 64) : null;
+      const fields = {
+        name: name.slice(0, 60),
+        targetPaise,
+        savedPaise,
+        targetDate: typeof raw?.targetDate === 'string' ? raw.targetDate.trim() : '',
+        personalMessage: typeof raw?.personalMessage === 'string' ? raw.personalMessage.trim().slice(0, 280) : '',
+        category: typeof raw?.category === 'string' && raw.category.trim() ? raw.category.trim() : 'General',
+        clientId,
+      };
+
+      let existing = clientId ? await Goal.findOne({ userId, clientId }) : null;
+      if (!existing && raw?.serverId && isValidObjectId(raw.serverId)) {
+        existing = await Goal.findOne({ _id: raw.serverId, userId });
+      }
+      if (existing) {
+        Object.assign(existing, fields);
+        await existing.save();
+        synced.push(existing.toJSON());
+      } else {
+        const created = await Goal.create({ ...fields, userId });
+        synced.push(created.toJSON());
+      }
+    }
+
+    const deleted = [];
+    for (const idOrClient of deletes) {
+      if (typeof idOrClient !== 'string' || !idOrClient.trim()) continue;
+      const clean = idOrClient.trim();
+      const filter = isValidObjectId(clean)
+        ? { userId, $or: [{ _id: clean }, { clientId: clean }] }
+        : { userId, clientId: clean };
+      const removed = await Goal.findOneAndDelete(filter);
+      if (removed) deleted.push(clean);
+    }
+
+    res.status(200).json({
+      status: 'ok',
+      synced,
+      deleted,
+      serverTimestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
