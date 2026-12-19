@@ -70,10 +70,12 @@ fun DashboardScreen(
     pendingSyncCount: Int,
     failedSyncCount: Int,
     pendingDetectionsCount: Int,
+    notificationScannerActive: Boolean,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSyncNow: () -> Unit,
     onOpenReview: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenTransactions: () -> Unit,
     onOpenBudgets: () -> Unit
 ) {
@@ -110,6 +112,59 @@ fun DashboardScreen(
                     failedCount = failedSyncCount,
                     onClick = onSyncNow
                 )
+            }
+        }
+
+        // Live Auto-Notification Tracking Status Card
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenSettings),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (notificationScannerActive) {
+                        EmeraldPositive.copy(alpha = 0.12f)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    }
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = null,
+                        tint = if (notificationScannerActive) EmeraldPositive else MaterialTheme.colorScheme.primary
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (notificationScannerActive) {
+                                "Auto Spend Scanner Active"
+                            } else {
+                                "Enable Auto Spend Detection"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (notificationScannerActive) {
+                                EmeraldPositive
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        )
+                        Text(
+                            text = if (notificationScannerActive) {
+                                "Monitoring UPI, bank & SMS alerts locally — spends record & sync automatically."
+                            } else {
+                                "Tap to grant Android Notification Access so daily UPI & bank spends record automatically."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 

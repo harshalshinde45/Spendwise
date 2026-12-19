@@ -1,8 +1,11 @@
 package com.spendwise.app.ui.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.spendwise.app.data.preferences.UserSettings
 import com.spendwise.app.ui.theme.EmeraldPositive
+import com.spendwise.app.ui.theme.RawSienna
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,9 +61,14 @@ fun SettingsScreen(
     settings: UserSettings,
     pendingSyncCount: Int,
     pendingDetectionsCount: Int,
+    notificationAccessGranted: Boolean,
+    scannerTestFeedback: String?,
     onBack: () -> Unit,
     onUpdateCurrency: (String) -> Unit,
     onUpdateTheme: (String) -> Unit,
+    onUpdateNotificationDetection: (Boolean) -> Unit,
+    onUpdateAutoRecordSpends: (Boolean) -> Unit,
+    onRunScannerTest: () -> Unit,
     onUpdateNotifications: (Boolean) -> Unit,
     onUpdateDailySummary: (Boolean) -> Unit,
     onUpdateBackendUrl: (String) -> Unit,
@@ -89,6 +101,170 @@ fun SettingsScreen(
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Core Feature: Automatic Notification Spend Detection
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (notificationAccessGranted && settings.notificationDetectionEnabled) {
+                                    Icons.Default.VerifiedUser
+                                } else {
+                                    Icons.Default.NotificationsActive
+                                },
+                                contentDescription = null,
+                                tint = if (notificationAccessGranted && settings.notificationDetectionEnabled) EmeraldPositive else RawSienna
+                            )
+                            Text("Automatic Notification Scanner", style = MaterialTheme.typography.titleMedium)
+                        }
+
+                        // Live Android OS Notification Access Status Pill
+                        Surface(
+                            color = if (notificationAccessGranted) {
+                                EmeraldPositive.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (notificationAccessGranted) Icons.Default.VerifiedUser else Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = if (notificationAccessGranted) EmeraldPositive else MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = if (notificationAccessGranted) {
+                                        "Android Notification Access is GRANTED. Incoming GPay, PhonePe, Paytm, bank & SMS debit notifications are monitored on-device."
+                                    } else {
+                                        "Android Notification Access is OFF. Tap 'Grant Notification Access' below so SpendWise can automatically record daily spends."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (notificationAccessGranted) EmeraldPositive else MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Enable Notification Scanning", fontWeight = FontWeight.Medium)
+                                Text(
+                                    "Detects UPI, bank, card & SMS alerts locally; ignores OTPs & chats",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = settings.notificationDetectionEnabled,
+                                onCheckedChange = onUpdateNotificationDetection
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Auto-Record Spends Immediately", fontWeight = FontWeight.Medium)
+                                Text(
+                                    "ON: saves directly to Transactions & syncs. OFF: stages in Review Queue",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = settings.autoRecordDetectedSpends,
+                                onCheckedChange = onUpdateAutoRecordSpends
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                runCatching { context.startActivity(intent) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                if (notificationAccessGranted) {
+                                    "Manage Android Notification Access"
+                                } else {
+                                    "Grant Notification Access"
+                                }
+                            )
+                        }
+
+                        if (!notificationAccessGranted) {
+                            OutlinedButton(
+                                onClick = {
+                                    val appInfoIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.fromParts("package", context.packageName, null)
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    runCatching { context.startActivity(appInfoIntent) }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Android 13+ Grayed Out? Open App Info (⋮ → Allow restricted)")
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onRunScannerTest,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Test Scanner (₹149)")
+                            }
+                            OutlinedButton(
+                                onClick = onOpenReview,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Review ($pendingDetectionsCount)")
+                            }
+                        }
+
+                        if (!scannerTestFeedback.isNullOrBlank()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = scannerTestFeedback,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // User Profile
             item {
                 Card(
@@ -152,8 +328,8 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Budget & Unusual Spending Alerts", fontWeight = FontWeight.Medium)
-                                Text("Local offline alerts at configured thresholds", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Budget & Auto-Record Alerts", fontWeight = FontWeight.Medium)
+                                Text("Local offline alerts & spend capture confirmations", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = settings.notificationsEnabled,
@@ -182,33 +358,6 @@ fun SettingsScreen(
                                 checked = settings.dailySummaryEnabled,
                                 onCheckedChange = onUpdateDailySummary
                             )
-                        }
-                    }
-                }
-            }
-
-            // Privacy & Play-Protect-Compliant Smart Import
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = EmeraldPositive)
-                            Text("Privacy-First Smart Import", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(
-                            "SpendWise complies with Android Enhanced Fraud Protection by never requesting invasive SMS, Notification Listener, or Accessibility permissions.\n\n" +
-                                "• Share any bank or UPI message from your Messages app directly to SpendWise, or paste it in Smart Import.\n" +
-                                "• Parsed 100% locally on-device; OTPs and personal chats are ignored and raw text is never stored.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        OutlinedButton(onClick = onOpenReview, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open Smart Import & Review ($pendingDetectionsCount pending)")
                         }
                     }
                 }

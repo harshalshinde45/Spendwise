@@ -31,12 +31,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Play-Protect-Safe Share-to-SpendWise: share any bank SMS or UPI text to parse locally -->
+            <!-- Share-to-SpendWise: share any bank SMS or UPI text to parse locally -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Real-time Notification Scanner for automatic UPI & Bank spend detection -->
+        <service
+            android:name=".detection.BankNotificationListener"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

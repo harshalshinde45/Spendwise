@@ -3,15 +3,20 @@ package com.spendwise.app.detection
 object SmsFilter {
 
     private val KNOWN_BANK_IDENTIFIERS = setOf(
-        "HDFCBK", "HDFC", "SBIINB", "SBIPSG", "SBIUPI", "ICICIB", "ICICI",
-        "AXISBK", "AXIS", "KOTAKB", "KOTAK", "PUNJAB", "PNBSMS", "INDUSI",
-        "YESBNK", "UNIONB", "BOIIND", "BOBTXN", "IDFCFB", "CANBNK", "FEDBNK",
-        "RBLBNK", "AUFINB", "SCBLNK", "PAYTM", "GPAY", "BHIM", "AMZNPY", "PHONEPE", "CRED"
+        "HDFCBK", "HDFC", "SBIINB", "SBIPSG", "SBIUPI", "SBI", "ICICIB", "ICICI",
+        "AXISBK", "AXIS", "KOTAKB", "KOTAK", "PUNJAB", "PNBSMS", "PNB", "INDUSI", "INDUS",
+        "YESBNK", "YESB", "UNIONB", "UNION", "BOIIND", "BOBTXN", "BOB", "IDFCFB", "IDFC",
+        "CANBNK", "CANARA", "FEDBNK", "FEDERAL", "RBLBNK", "RBL", "AUFINB", "SCBLNK",
+        "HSBC", "CITI", "AMEX", "PAYTM", "GPAY", "GOOGLE PAY", "BHIM", "AMZNPY",
+        "AMAZON PAY", "PHONEPE", "CRED", "NAVI", "JUPITER", "SLICE", "AIRTEL", "JIO",
+        "SUPERMONEY", "FAMPAY"
     )
 
     private val TRANSACTION_ACTION_KEYWORDS = listOf(
-        "debited", "spent", "paid", "transferred", "withdrawn",
-        "purchase", "charged", "credited", "received", "refunded"
+        "debited", "spent", "paid", "sent", "transferred", "withdrawn",
+        "purchase", "charged", "deducted", "autopay", "billed",
+        "credited", "received", "refunded", "payment of", "payment to",
+        "money sent", "money received"
     )
 
     private val OTP_EXCLUSION_KEYWORDS = listOf(
@@ -21,17 +26,19 @@ object SmsFilter {
 
     private val PROMOTIONAL_KEYWORDS = listOf(
         "apply now", "pre-approved", "pre approved", "cashback of up to",
-        "congratulations", "hurry", "discount", "limited period offer",
-        "click here to avail", "claim reward", "upgrade your card",
+        "earn cashback", "get cashback", "congratulations", "hurry", "discount",
+        "limited period offer", "click here to avail", "claim reward", "upgrade your card",
         "personal loan", "home loan", "car loan", "instant loan",
         "loan approved", "credit limit increase", "interest rate",
-        "complete your kyc", "update kyc", "emi reminder", "due date"
+        "complete your kyc", "update kyc", "emi reminder", "due date",
+        "collect request", "has requested", "requested money", "request for",
+        "split bill", "scratch card", "voucher", "coupon"
     )
 
     private val FAILED_OR_PENDING_KEYWORDS = listOf(
-        "failed", "declined", "unsuccessful", "cancelled", "reversed",
+        "failed", "declined", "unsuccessful", "cancelled", "canceled", "reversed",
         "insufficient balance", "could not be processed", "inoperative",
-        "pending", "under process", "is being processed", "will be processed"
+        "pending", "under process", "is being processed", "will be processed", "expired"
     )
 
     private val SECURITY_ALERT_KEYWORDS = listOf(
@@ -49,7 +56,9 @@ object SmsFilter {
         if (sender.isNullOrBlank()) return false
         val cleanSender = sender.trim().uppercase()
 
-        if (cleanSender.matches(Regex("^[+]?[0-9]{10,13}$"))) {
+        // Reject plain phone numbers (personal chats)
+        val digitsOnly = cleanSender.replace(Regex("[\\s\\-()]"), "")
+        if (digitsOnly.matches(Regex("^[+]?[0-9]{7,15}$"))) {
             return false
         }
 
@@ -57,7 +66,8 @@ object SmsFilter {
             if (cleanSender.contains(bank)) return true
         }
 
-        val traiPattern = Regex("^[A-Z]{2}-[A-Z0-9]{4,8}$")
+        // Indian TRAI DLT commercial header pattern: e.g. VM-HDFCBK, AD-SBIINB-S, AX-ICICIB-T
+        val traiPattern = Regex("^[A-Z]{2}-[A-Z0-9]{4,9}(?:-[A-Z])?$")
         return traiPattern.matches(cleanSender)
     }
 
@@ -74,7 +84,9 @@ object SmsFilter {
         val hasActionVerb = TRANSACTION_ACTION_KEYWORDS.any { lower.contains(it) }
         if (!hasActionVerb) return false
 
-        val hasCurrency = lower.contains("inr") || lower.contains("rs") || lower.contains("₹")
+        val hasCurrency = lower.contains("inr") ||
+            Regex("(?i)\\brs\\.?\\s*\\d").containsMatchIn(body) ||
+            lower.contains("₹")
         return hasCurrency
     }
 

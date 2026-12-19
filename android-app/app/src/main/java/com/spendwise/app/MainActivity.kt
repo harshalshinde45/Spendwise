@@ -29,19 +29,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.spendwise.app.detection.BankNotificationListener
 import com.spendwise.app.ui.SpendWiseViewModel
 import com.spendwise.app.ui.analytics.AnalyticsScreen
 import com.spendwise.app.ui.assistant.AiAssistantScreen
@@ -119,6 +127,23 @@ fun SpendWiseRoot(
     val aiLoading by vm.aiLoading.collectAsState()
     val aiError by vm.aiError.collectAsState()
     val parseFeedback by vm.parseFeedback.collectAsState()
+    val scannerTestFeedback by vm.scannerTestFeedback.collectAsState()
+
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var notificationAccessGranted by remember {
+        mutableStateOf(BankNotificationListener.isNotificationAccessGranted(context))
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationAccessGranted = BankNotificationListener.isNotificationAccessGranted(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     SpendWiseTheme(themeMode = settings.themeMode) {
         if (!authState.isLoggedIn) {
@@ -218,10 +243,12 @@ fun SpendWiseRoot(
                             pendingSyncCount = pendingSyncCount,
                             failedSyncCount = failedSyncCount,
                             pendingDetectionsCount = pendingDetections.size,
+                            notificationScannerActive = notificationAccessGranted && settings.notificationDetectionEnabled,
                             onPreviousMonth = vm::previousMonth,
                             onNextMonth = vm::nextMonth,
                             onSyncNow = vm::triggerSyncNow,
                             onOpenReview = { navController.navigate("review") },
+                            onOpenSettings = { navController.navigate("settings") },
                             onOpenTransactions = { navController.navigate("transactions") },
                             onOpenBudgets = { navController.navigate("budgets") }
                         )
@@ -281,9 +308,14 @@ fun SpendWiseRoot(
                             settings = settings,
                             pendingSyncCount = pendingSyncCount,
                             pendingDetectionsCount = pendingDetections.size,
+                            notificationAccessGranted = notificationAccessGranted,
+                            scannerTestFeedback = scannerTestFeedback,
                             onBack = { navController.popBackStack() },
                             onUpdateCurrency = vm::updateCurrency,
                             onUpdateTheme = vm::updateThemeMode,
+                            onUpdateNotificationDetection = vm::updateNotificationDetection,
+                            onUpdateAutoRecordSpends = vm::updateAutoRecordDetectedSpends,
+                            onRunScannerTest = vm::runLiveNotificationScannerTest,
                             onUpdateNotifications = vm::updateNotificationsEnabled,
                             onUpdateDailySummary = vm::updateDailySummaryEnabled,
                             onUpdateBackendUrl = vm::updateBackendUrl,

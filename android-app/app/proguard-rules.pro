@@ -13,13 +13,14 @@
 -keep class * extends androidx.room.RoomDatabase
 -dontwarn androidx.room.paging.**
 
-# Keep WorkManager workers instantiated via reflection
+# Keep WorkManager workers & NotificationListenerService instantiated via reflection
 -keep class com.spendwise.app.sync.FinanceSyncWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 -keep class com.spendwise.app.notifications.DailySummaryWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+-keep class com.spendwise.app.detection.BankNotificationListener { *; }
 
 # Gson serialization rules
 -keepclassmembers,allowobfuscation class * {

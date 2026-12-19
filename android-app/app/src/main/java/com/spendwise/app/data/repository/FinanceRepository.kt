@@ -241,6 +241,118 @@ class FinanceRepository(
         return Result.success(entity)
     }
 
+    /**
+     * Core automatic notification capture pipeline.
+     * Parses bank/UPI notifications on-device, prevents dual-notification duplicates
+     * (e.g., GPay + Bank SMS firing within 3 minutes for the same spend), and either:
+     * - Automatically records the transaction into Room + triggers WorkManager sync (default), OR
+     * - Stages it in the Pending Review queue if the user turned off Auto-Record.
+     */
+    suspend fun processIncomingNotification(
+        userId: String,
+        packageName: String,
+        title: String,
+        text: String,
+        bigText: String = "",
+        postTime: Long = System.currentTimeMillis(),
+        forceIgnoreSettingToggle: Boolean = false
+    ): Result<String> {
+        val settings = prefsRepo.getSettingsOnce()
+        if (!forceIgnoreSettingToggle && !settings.notificationDetectionEnabled) {
+            return Result.failure(Exception("Automatic notification scanning is turned off in Settings."))
+        }
+
+        val extracted = TransactionParser.parseNotification(
+            packageName = packageName,
+            title = title,
+            text = text,
+            bigText = bigText,
+            receivedTimestampMs = postTime
+        ) ?: return Result.failure(Exception("Notification is not a completed financial transaction."))
+
+        // Deduplicate against pending detections
+        if (db.pendingDetectionDao().countByFingerprint(userId, extracted.fingerprint) > 0) {
+            return Result.failure(Exception("Duplicate transaction already queued for review."))
+        }
+
+        // Deduplicate against saved transactions (exact ref, fingerprint, OR same amount+type within 3 minutes
+        // to handle dual notifications where both GPay and HDFC Bank SMS notify for the same UPI payment)
+        val exactDupCount = db.transactionDao().countPotentialDuplicates(
+            userId = userId,
+            reference = extracted.transactionReference,
+            fingerprint = extracted.fingerprint
+        )
+        val threeMinutesAgo = System.currentTimeMillis() - (3L * 60L * 1000L)
+        val dualNotifDupCount = db.transactionDao().countRecentSameAmount(
+            userId = userId,
+            amountPaise = extracted.amountPaise,
+            type = extracted.type,
+            sinceTimestamp = threeMinutesAgo
+        )
+        if (exactDupCount > 0 || dualNotifDupCount > 0) {
+            return Result.failure(Exception("Duplicate transaction ignored (already recorded)."))
+        }
+
+        val formattedAmount = FinancialIntelligenceEngine.formatMoney(extracted.amountPaise, settings.currencyCode)
+
+        return if (settings.autoRecordDetectedSpends) {
+            saveTransactionOfflineFirst(
+                userId = userId,
+                amountPaise = extracted.amountPaise,
+                type = extracted.type,
+                category = extracted.category,
+                date = extracted.date,
+                description = "${extracted.merchant} (${extracted.paymentMethod})",
+                merchant = extracted.merchant,
+                paymentMethod = extracted.paymentMethod,
+                bank = extracted.bank,
+                currency = extracted.currency,
+                source = "sms",
+                transactionReference = extracted.transactionReference,
+                fingerprint = extracted.fingerprint
+            )
+            if (settings.notificationsEnabled) {
+                NotificationHelper.notify(
+                    context = context,
+                    channelId = NotificationHelper.CHANNEL_SYNC_STATUS,
+                    notificationId = (postTime % 100_000L).toInt() + 2000,
+                    title = "Auto-Recorded $formattedAmount",
+                    body = "${extracted.merchant} • ${extracted.category} (${extracted.bank}) saved & queued for cloud sync."
+                )
+            }
+            Result.success("Auto-recorded $formattedAmount at ${extracted.merchant} (${extracted.category}).")
+        } else {
+            val pending = PendingDetectionEntity(
+                userId = userId,
+                amountPaise = extracted.amountPaise,
+                type = extracted.type,
+                category = extracted.category,
+                merchant = extracted.merchant,
+                paymentMethod = extracted.paymentMethod,
+                bank = extracted.bank,
+                currency = extracted.currency,
+                date = extracted.date,
+                transactionReference = extracted.transactionReference,
+                fingerprint = extracted.fingerprint,
+                rawSender = extracted.rawSender,
+                detectionSource = "notification",
+                possibleDuplicate = false,
+                detectedAt = postTime
+            )
+            db.pendingDetectionDao().insert(pending)
+            if (settings.notificationsEnabled) {
+                NotificationHelper.notify(
+                    context = context,
+                    channelId = NotificationHelper.CHANNEL_SYNC_STATUS,
+                    notificationId = (postTime % 100_000L).toInt() + 3000,
+                    title = "Detected $formattedAmount Spend",
+                    body = "${extracted.merchant} (${extracted.bank}) — open SpendWise Review to confirm."
+                )
+            }
+            Result.success("Detected $formattedAmount at ${extracted.merchant} — staged in Review Queue.")
+        }
+    }
+
     suspend fun fetchAiInsights(month: String): Result<AiInsightsResponse> {
         return try {
             val baseUrl = prefsRepo.getSettingsOnce().backendUrl

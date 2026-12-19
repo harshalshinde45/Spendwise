@@ -35,6 +35,12 @@ interface TransactionDao {
     suspend fun countPotentialDuplicates(userId: String, reference: String?, fingerprint: String?): Int
 
     @Query(
+        "SELECT COUNT(*) FROM transactions WHERE userId = :userId AND isDeleted = 0 " +
+            "AND amountPaise = :amountPaise AND type = :type AND createdAt >= :sinceTimestamp"
+    )
+    suspend fun countRecentSameAmount(userId: String, amountPaise: Long, type: String, sinceTimestamp: Long): Int
+
+    @Query(
         "SELECT * FROM transactions WHERE userId = :userId AND " +
             "(syncStatus = '${SyncStatus.PENDING_SYNC}' OR syncStatus = '${SyncStatus.FAILED}' OR syncStatus = '${SyncStatus.LOCAL_ONLY}')"
     )

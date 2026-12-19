@@ -103,4 +103,81 @@ class SmsDetectionTest {
         assertNull(TransactionParser.parseSharedOrPastedText("Payment of Rs. 999 to Amazon failed due to network error."))
         assertNull(TransactionParser.parseSharedOrPastedText("Hey, let's catch up for dinner tonight!"))
     }
+
+    @Test
+    fun parsesRealWorldUpiAndBankSmsNotificationsWhileIgnoringChatsOtpsAndRequests() {
+        // 1. Google Pay notification with merchant in title & short body
+        val gpay = TransactionParser.parseNotification(
+            packageName = "com.google.android.apps.nbu.paisa.user",
+            title = "Swiggy",
+            text = "You paid ₹249.00"
+        )
+        assertNotNull(gpay)
+        assertEquals(24900L, gpay!!.amountPaise)
+        assertEquals("expense", gpay.type)
+        assertEquals("Swiggy", gpay.merchant)
+        assertEquals("Food", gpay.category)
+        assertEquals("UPI", gpay.paymentMethod)
+        assertEquals("Google Pay", gpay.bank)
+
+        // 2. PhonePe "Sent" notification
+        val phonePe = TransactionParser.parseNotification(
+            packageName = "com.phonepe.app",
+            title = "Payment Successful",
+            text = "Sent ₹150 to Rahul Sharma via UPI"
+        )
+        assertNotNull(phonePe)
+        assertEquals(15000L, phonePe!!.amountPaise)
+        assertEquals("expense", phonePe.type)
+        assertEquals("Rahul Sharma", phonePe.merchant)
+        assertEquals("UPI", phonePe.paymentMethod)
+
+        // 3. Google Messages bank SMS notification (without RECEIVE_SMS)
+        val bankSmsNotif = TransactionParser.parseNotification(
+            packageName = "com.google.android.apps.messaging",
+            title = "VM-HDFCBK",
+            text = "INR 850.00 debited from A/c **1234 to Blinkit via UPI Ref 554433221100."
+        )
+        assertNotNull(bankSmsNotif)
+        assertEquals(85000L, bankSmsNotif!!.amountPaise)
+        assertEquals("Blinkit", bankSmsNotif.merchant)
+        assertEquals("Food", bankSmsNotif.category)
+        assertEquals("554433221100", bankSmsNotif.transactionReference)
+
+        // 4. Personal chat in Google Messages must be REJECTED
+        assertNull(
+            TransactionParser.parseNotification(
+                packageName = "com.google.android.apps.messaging",
+                title = "Mom",
+                text = "Hey I sent ₹500 to Swiggy"
+            )
+        )
+
+        // 5. UPI Collect Request must be REJECTED
+        assertNull(
+            TransactionParser.parseNotification(
+                packageName = "com.google.android.apps.nbu.paisa.user",
+                title = "Rahul",
+                text = "Rahul has requested ₹500 on Google Pay"
+            )
+        )
+
+        // 6. Bank OTP notification must be REJECTED
+        assertNull(
+            TransactionParser.parseNotification(
+                packageName = "com.google.android.apps.messaging",
+                title = "AD-HDFCBK",
+                text = "458912 is your OTP for payment of INR 999.00. Do not share."
+            )
+        )
+
+        // 7. Unrelated apps like WhatsApp must be REJECTED
+        assertNull(
+            TransactionParser.parseNotification(
+                packageName = "com.whatsapp",
+                title = "Friend",
+                text = "Paid ₹400 to Zomato"
+            )
+        )
+    }
 }

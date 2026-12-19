@@ -332,8 +332,36 @@ class SpendWiseViewModel(application: Application) : AndroidViewModel(applicatio
     private val _parseFeedback = MutableStateFlow<String?>(null)
     val parseFeedback: StateFlow<String?> = _parseFeedback.asStateFlow()
 
+    private val _scannerTestFeedback = MutableStateFlow<String?>(null)
+    val scannerTestFeedback: StateFlow<String?> = _scannerTestFeedback.asStateFlow()
+
     fun clearParseFeedback() {
         _parseFeedback.value = null
+    }
+
+    fun clearScannerTestFeedback() {
+        _scannerTestFeedback.value = null
+    }
+
+    fun runLiveNotificationScannerTest() {
+        val uid = _authState.value.userId ?: return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val sampleRef = "TST${(now % 10_000_000L).toString().padStart(7, '0')}"
+            val res = financeRepo.processIncomingNotification(
+                userId = uid,
+                packageName = "com.google.android.apps.nbu.paisa.user",
+                title = "Swiggy",
+                text = "You paid ₹149.00 via UPI. Ref: $sampleRef",
+                postTime = now,
+                forceIgnoreSettingToggle = true
+            )
+            res.onSuccess { msg ->
+                _scannerTestFeedback.value = "Test passed: $msg"
+            }.onFailure { err ->
+                _scannerTestFeedback.value = "Test result: ${err.message ?: "Unable to record test notification."}"
+            }
+        }
     }
 
     fun parseSharedOrPastedText(rawText: String, source: String = "paste") {
@@ -398,6 +426,7 @@ class SpendWiseViewModel(application: Application) : AndroidViewModel(applicatio
     fun updateThemeMode(mode: String) = viewModelScope.launch { prefsRepo.setThemeMode(mode) }
     fun updateSmsDetection(enabled: Boolean) = viewModelScope.launch { prefsRepo.setSmsDetectionEnabled(enabled) }
     fun updateNotificationDetection(enabled: Boolean) = viewModelScope.launch { prefsRepo.setNotificationDetectionEnabled(enabled) }
+    fun updateAutoRecordDetectedSpends(enabled: Boolean) = viewModelScope.launch { prefsRepo.setAutoRecordDetectedSpends(enabled) }
     fun updateNotificationsEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setNotificationsEnabled(enabled) }
     fun updateDailySummaryEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setDailySummaryEnabled(enabled) }
     fun updateBudgetThresholds(thresholds: List<Int>) = viewModelScope.launch { prefsRepo.setBudgetAlertThresholds(thresholds) }

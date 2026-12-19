@@ -19,7 +19,8 @@ data class UserSettings(
     val currencyCode: String = "INR",
     val themeMode: String = "SYSTEM", // SYSTEM | LIGHT | DARK
     val smsDetectionEnabled: Boolean = false,
-    val notificationDetectionEnabled: Boolean = false,
+    val notificationDetectionEnabled: Boolean = true,
+    val autoRecordDetectedSpends: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val dailySummaryEnabled: Boolean = true,
     val budgetAlertThresholds: List<Int> = listOf(50, 75, 90, 100),
@@ -42,7 +43,8 @@ class UserPreferencesRepository(private val context: Context) {
             currencyCode = prefs[KEY_CURRENCY] ?: "INR",
             themeMode = prefs[KEY_THEME_MODE] ?: "SYSTEM",
             smsDetectionEnabled = prefs[KEY_SMS_ENABLED] ?: false,
-            notificationDetectionEnabled = prefs[KEY_NOTIF_DETECTION_ENABLED] ?: false,
+            notificationDetectionEnabled = prefs[KEY_NOTIF_DETECTION_ENABLED] ?: true,
+            autoRecordDetectedSpends = prefs[KEY_AUTO_RECORD_SPENDS] ?: true,
             notificationsEnabled = prefs[KEY_NOTIFICATIONS_ENABLED] ?: true,
             dailySummaryEnabled = prefs[KEY_DAILY_SUMMARY_ENABLED] ?: true,
             budgetAlertThresholds = parsedThresholds,
@@ -74,6 +76,10 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[KEY_NOTIF_DETECTION_ENABLED] = enabled }
     }
 
+    suspend fun setAutoRecordDetectedSpends(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_AUTO_RECORD_SPENDS] = enabled }
+    }
+
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[KEY_NOTIFICATIONS_ENABLED] = enabled }
     }
@@ -103,6 +109,7 @@ class UserPreferencesRepository(private val context: Context) {
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_SMS_ENABLED = booleanPreferencesKey("sms_detection_enabled")
         private val KEY_NOTIF_DETECTION_ENABLED = booleanPreferencesKey("notification_detection_enabled")
+        private val KEY_AUTO_RECORD_SPENDS = booleanPreferencesKey("auto_record_detected_spends")
         private val KEY_NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         private val KEY_DAILY_SUMMARY_ENABLED = booleanPreferencesKey("daily_summary_enabled")
         private val KEY_ALERT_THRESHOLDS = stringPreferencesKey("budget_alert_thresholds")
