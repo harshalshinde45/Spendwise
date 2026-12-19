@@ -83,4 +83,24 @@ class SmsDetectionTest {
         assertEquals(a.fingerprint, b.fingerprint)
         assertTrue(a.fingerprint.isNotBlank())
     }
+
+    @Test
+    fun parsesSharedOrPastedUpiTextWhileDroppingOtpsAndFailedAlerts() {
+        val valid = TransactionParser.parseSharedOrPastedText(
+            "Paid Rs. 340.00 to Zomato via UPI from HDFC Bank A/c **4321 on 19-Dec-26. UPI Ref 512345678901."
+        )
+        assertNotNull(valid)
+        assertEquals(34000L, valid!!.amountPaise)
+        assertEquals("expense", valid.type)
+        assertEquals("Food", valid.category)
+        assertEquals("UPI", valid.paymentMethod)
+        assertEquals("HDFC Bank", valid.bank)
+        assertEquals("512345678901", valid.transactionReference)
+        assertEquals("2026-12-19", valid.date)
+
+        // Must still strictly block OTPs, failed transactions, and non-financial text
+        assertNull(TransactionParser.parseSharedOrPastedText("Your OTP is 884210 for INR 500 payment. Do not share."))
+        assertNull(TransactionParser.parseSharedOrPastedText("Payment of Rs. 999 to Amazon failed due to network error."))
+        assertNull(TransactionParser.parseSharedOrPastedText("Hey, let's catch up for dinner tonight!"))
+    }
 }

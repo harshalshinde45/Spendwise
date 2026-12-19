@@ -45,6 +45,26 @@ object TransactionParser {
         receivedTimestampMs: Long = System.currentTimeMillis()
     ): ExtractedTransaction? {
         if (!SmsFilter.passesTwoStageFilter(sender, body)) return null
+        return parseVerifiedBody(sender, body, receivedTimestampMs)
+    }
+
+    /**
+     * Play-Protect-safe entry point for user-shared or user-pasted bank/UPI alerts.
+     * Still strictly drops OTPs, promos, failed/pending, and security alerts on-device.
+     */
+    fun parseSharedOrPastedText(
+        body: String,
+        receivedTimestampMs: Long = System.currentTimeMillis()
+    ): ExtractedTransaction? {
+        if (!SmsFilter.isCompletedFinancialTransaction(body)) return null
+        return parseVerifiedBody("USER-SHARE", body, receivedTimestampMs)
+    }
+
+    private fun parseVerifiedBody(
+        sender: String,
+        body: String,
+        receivedTimestampMs: Long
+    ): ExtractedTransaction? {
 
         val amountMatch = AMOUNT_REGEX.find(body) ?: return null
         val amountDouble = amountMatch.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null

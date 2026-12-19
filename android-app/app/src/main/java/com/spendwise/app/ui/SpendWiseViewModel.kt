@@ -329,6 +329,26 @@ class SpendWiseViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private val _parseFeedback = MutableStateFlow<String?>(null)
+    val parseFeedback: StateFlow<String?> = _parseFeedback.asStateFlow()
+
+    fun clearParseFeedback() {
+        _parseFeedback.value = null
+    }
+
+    fun parseSharedOrPastedText(rawText: String, source: String = "paste") {
+        val uid = _authState.value.userId ?: return
+        if (rawText.isBlank()) return
+        viewModelScope.launch {
+            val res = financeRepo.stageSharedOrPastedTransaction(uid, rawText, source)
+            res.onSuccess { staged ->
+                _parseFeedback.value = "Extracted ${staged.merchant} (${FinancialIntelligenceEngine.formatMoney(staged.amountPaise, settings.value.currencyCode)}) — review below to confirm."
+            }.onFailure { err ->
+                _parseFeedback.value = err.message ?: "Unable to parse transaction."
+            }
+        }
+    }
+
     // --- AI Financial Assistant ---
     fun loadAiMonthlyInsights() {
         viewModelScope.launch {

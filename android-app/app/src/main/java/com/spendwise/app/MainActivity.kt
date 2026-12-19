@@ -1,5 +1,6 @@
 package com.spendwise.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,11 +29,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -50,11 +54,33 @@ import com.spendwise.app.ui.theme.SpendWiseTheme
 import com.spendwise.app.ui.transactions.TransactionsScreen
 
 class MainActivity : ComponentActivity() {
+
+    private val incomingSharedText = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
+        handleIncomingShareIntent(intent)
         enableEdgeToEdge()
         setContent {
-            SpendWiseRoot()
+            SpendWiseRoot(
+                sharedText = incomingSharedText.value,
+                onConsumeSharedText = { incomingSharedText.value = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingShareIntent(intent)
+    }
+
+    private fun handleIncomingShareIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (!shared.isNullOrBlank()) {
+                incomingSharedText.value = shared
+            }
         }
     }
 }
@@ -75,7 +101,11 @@ private val MAIN_TABS = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpendWiseRoot(vm: SpendWiseViewModel = viewModel()) {
+fun SpendWiseRoot(
+    sharedText: String? = null,
+    onConsumeSharedText: () -> Unit = {},
+    vm: SpendWiseViewModel = viewModel()
+) {
     val authState by vm.authState.collectAsState()
     val settings by vm.settings.collectAsState()
     val snapshot by vm.financialSnapshot.collectAsState()
@@ -88,6 +118,7 @@ fun SpendWiseRoot(vm: SpendWiseViewModel = viewModel()) {
     val chatMessages by vm.chatMessages.collectAsState()
     val aiLoading by vm.aiLoading.collectAsState()
     val aiError by vm.aiError.collectAsState()
+    val parseFeedback by vm.parseFeedback.collectAsState()
 
     SpendWiseTheme(themeMode = settings.themeMode) {
         if (!authState.isLoggedIn) {
@@ -108,6 +139,14 @@ fun SpendWiseRoot(vm: SpendWiseViewModel = viewModel()) {
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route ?: "home"
         val isSubScreen = currentRoute == "settings" || currentRoute == "review"
+
+        LaunchedEffect(sharedText, authState.isLoggedIn) {
+            if (authState.isLoggedIn && !sharedText.isNullOrBlank()) {
+                vm.parseSharedOrPastedText(sharedText, source = "share")
+                onConsumeSharedText()
+                navController.navigate("review")
+            }
+        }
 
         Scaffold(
             topBar = {
@@ -131,7 +170,7 @@ fun SpendWiseRoot(vm: SpendWiseViewModel = viewModel()) {
                                         }
                                     }
                                 ) {
-                                    Icon(Icons.Default.Notifications, contentDescription = "Review detected transactions")
+                                    Icon(Icons.Default.Notifications, contentDescription = "Smart Import & Review")
                                 }
                             }
                             IconButton(onClick = { navController.navigate("settings") }) {
@@ -227,7 +266,10 @@ fun SpendWiseRoot(vm: SpendWiseViewModel = viewModel()) {
                         PendingReviewScreen(
                             detections = pendingDetections,
                             currencyCode = settings.currencyCode,
+                            parseFeedback = parseFeedback,
                             onBack = { navController.popBackStack() },
+                            onParsePastedText = { vm.parseSharedOrPastedText(it, source = "paste") },
+                            onClearFeedback = vm::clearParseFeedback,
                             onConfirm = vm::confirmDetection,
                             onReject = vm::rejectDetection
                         )
@@ -244,8 +286,6 @@ fun SpendWiseRoot(vm: SpendWiseViewModel = viewModel()) {
                             onUpdateTheme = vm::updateThemeMode,
                             onUpdateNotifications = vm::updateNotificationsEnabled,
                             onUpdateDailySummary = vm::updateDailySummaryEnabled,
-                            onUpdateSmsDetection = vm::updateSmsDetection,
-                            onUpdateNotificationDetection = vm::updateNotificationDetection,
                             onUpdateBackendUrl = vm::updateBackendUrl,
                             onSyncNow = vm::triggerSyncNow,
                             onOpenReview = { navController.navigate("review") },

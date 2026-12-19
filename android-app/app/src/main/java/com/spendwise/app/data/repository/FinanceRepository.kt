@@ -22,6 +22,7 @@ import com.spendwise.app.data.remote.AiInsightsRequest
 import com.spendwise.app.data.remote.AiInsightsResponse
 import com.spendwise.app.data.remote.RetrofitClient
 import com.spendwise.app.detection.FingerprintGenerator
+import com.spendwise.app.detection.TransactionParser
 import com.spendwise.app.domain.intelligence.FinancialIntelligenceEngine
 import com.spendwise.app.notifications.NotificationHelper
 import com.spendwise.app.sync.FinanceSyncWorker
@@ -197,6 +198,47 @@ class FinanceRepository(
 
     suspend fun rejectPendingDetection(userId: String, detectionId: String) {
         db.pendingDetectionDao().updateStatus(userId, detectionId, DetectionStatus.REJECTED)
+    }
+
+    /**
+     * Play-Protect-compliant on-device parser for user-shared or user-pasted bank/UPI messages.
+     * Raw text is discarded immediately after extraction and never stored or uploaded.
+     */
+    suspend fun stageSharedOrPastedTransaction(
+        userId: String,
+        rawText: String,
+        sourceLabel: String = "share"
+    ): Result<PendingDetectionEntity> {
+        val extracted = TransactionParser.parseSharedOrPastedText(rawText)
+            ?: return Result.failure(
+                Exception("Could not detect a completed financial transaction. OTPs, failed payments, and non-transaction texts are ignored.")
+            )
+
+        val dupCount = db.transactionDao().countPotentialDuplicates(
+            userId = userId,
+            reference = extracted.transactionReference,
+            fingerprint = extracted.fingerprint
+        )
+
+        val entity = PendingDetectionEntity(
+            userId = userId,
+            amountPaise = extracted.amountPaise,
+            type = extracted.type,
+            category = extracted.category,
+            merchant = extracted.merchant,
+            paymentMethod = extracted.paymentMethod,
+            bank = extracted.bank,
+            currency = extracted.currency,
+            date = extracted.date,
+            transactionReference = extracted.transactionReference,
+            fingerprint = extracted.fingerprint,
+            rawSender = extracted.rawSender,
+            detectionSource = sourceLabel,
+            possibleDuplicate = dupCount > 0,
+            detectedAt = System.currentTimeMillis()
+        )
+        db.pendingDetectionDao().insert(entity)
+        return Result.success(entity)
     }
 
     suspend fun fetchAiInsights(month: String): Result<AiInsightsResponse> {

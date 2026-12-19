@@ -39,9 +39,14 @@ Thumbs.db
 *.swp
 *.swo
 
-# Android build artifacts
+# Android build artifacts and signing keys
 android-app/local.properties
+android-app/keystore.properties
+android-app/keystore/
+*.jks
+*.keystore
 android-app/.gradle/
 android-app/build/
 android-app/app/build/
 *.apk
+*.aab

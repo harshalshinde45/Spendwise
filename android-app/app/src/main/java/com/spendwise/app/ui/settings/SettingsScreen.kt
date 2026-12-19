@@ -1,10 +1,8 @@
 package com.spendwise.app.ui.settings
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,7 +30,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.spendwise.app.data.preferences.UserSettings
+import com.spendwise.app.ui.theme.EmeraldPositive
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,22 +59,13 @@ fun SettingsScreen(
     onUpdateTheme: (String) -> Unit,
     onUpdateNotifications: (Boolean) -> Unit,
     onUpdateDailySummary: (Boolean) -> Unit,
-    onUpdateSmsDetection: (Boolean) -> Unit,
-    onUpdateNotificationDetection: (Boolean) -> Unit,
     onUpdateBackendUrl: (String) -> Unit,
     onSyncNow: () -> Unit,
     onOpenReview: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
-    var showSmsConsentDialog by remember { mutableStateOf(false) }
     var serverUrlInput by remember(settings.backendUrl) { mutableStateOf(settings.backendUrl) }
-
-    val smsPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        onUpdateSmsDetection(granted)
-    }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -198,7 +187,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Automatic Transaction Detection & Privacy
+            // Privacy & Play-Protect-Compliant Smart Import
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -206,58 +195,20 @@ fun SettingsScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Automatic Expense Detection (Optional)", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = EmeraldPositive)
+                            Text("Privacy-First Smart Import", style = MaterialTheme.typography.titleMedium)
+                        }
                         Text(
-                            "On-device parsing only. Personal chats, OTPs, and failed payments are strictly ignored. Raw SMS text is never stored or uploaded.",
+                            "SpendWise complies with Android Enhanced Fraud Protection by never requesting invasive SMS, Notification Listener, or Accessibility permissions.\n\n" +
+                                "• Share any bank or UPI message from your Messages app directly to SpendWise, or paste it in Smart Import.\n" +
+                                "• Parsed 100% locally on-device; OTPs and personal chats are ignored and raw text is never stored.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("SMS Transaction Detection", fontWeight = FontWeight.Medium)
-                                Text("Requires explicit RECEIVE_SMS consent", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(
-                                checked = settings.smsDetectionEnabled,
-                                onCheckedChange = { enable ->
-                                    if (enable) {
-                                        showSmsConsentDialog = true
-                                    } else {
-                                        onUpdateSmsDetection(false)
-                                    }
-                                }
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Notification-Based Detection", fontWeight = FontWeight.Medium)
-                                Text("Play-Store-friendly alternative for whitelisted Bank/UPI apps", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(
-                                checked = settings.notificationDetectionEnabled,
-                                onCheckedChange = { enable ->
-                                    onUpdateNotificationDetection(enable)
-                                    if (enable) {
-                                        runCatching {
-                                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                                        }
-                                    }
-                                }
-                            )
-                        }
-
                         OutlinedButton(onClick = onOpenReview, modifier = Modifier.fillMaxWidth()) {
-                            Text("Review Pending Detections ($pendingDetectionsCount)")
+                            Text("Open Smart Import & Review ($pendingDetectionsCount pending)")
                         }
                     }
                 }
@@ -280,7 +231,7 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = serverUrlInput,
                             onValueChange = { serverUrlInput = it },
-                            label = { Text("Backend API URL") },
+                            label = { Text("HTTPS Backend API URL") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -310,39 +261,5 @@ fun SettingsScreen(
 
             item { Spacer(modifier = Modifier.height(40.dp)) }
         }
-    }
-
-    if (showSmsConsentDialog) {
-        AlertDialog(
-            onDismissRequest = { showSmsConsentDialog = false },
-            title = { Text("Enable SMS Transaction Detection?") },
-            text = {
-                Text(
-                    "SpendWise can detect eligible bank and UPI transaction alerts locally on your phone and stage them for your confirmation.\n\n" +
-                        "• Personal conversations and OTPs are ignored.\n" +
-                        "• Raw SMS messages are never stored or uploaded.\n" +
-                        "• You can disable this anytime."
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showSmsConsentDialog = false
-                    val alreadyGranted = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECEIVE_SMS
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (alreadyGranted) {
-                        onUpdateSmsDetection(true)
-                    } else {
-                        smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
-                    }
-                }) {
-                    Text("Enable SMS Tracking")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSmsConsentDialog = false }) { Text("Maybe Later") }
-            }
-        )
     }
 }
